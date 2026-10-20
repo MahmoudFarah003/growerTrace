@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "تعاونية تل الرمانة"
+description = "Arabic RTL management dashboard for Tel al-Rummaneh Growers Co-op with crops, sales, members and inventory."
+version = "1.0.0"
+id = "artifacts/growers-coop"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24779
+
+[services.development]
+run = "pnpm --filter @workspace/growers-coop run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/growers-coop", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/growers-coop/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24779"
+BASE_PATH = "/"
