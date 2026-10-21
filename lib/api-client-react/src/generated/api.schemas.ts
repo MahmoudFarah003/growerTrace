@@ -5,6 +5,185 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ProfitabilityCurrency = typeof ProfitabilityCurrency[keyof typeof ProfitabilityCurrency];
+
+
+export const ProfitabilityCurrency = {
+  EUR: 'EUR',
+  SEK: 'SEK',
+  GBP: 'GBP',
+  CHF: 'CHF',
+  USD: 'USD',
+  ILS: 'ILS',
+} as const;
+
+export interface ShipmentSale {
+  saleId: number;
+  shipmentId: number;
+  saleAmount: string;
+  currency: ProfitabilityCurrency;
+  exchangeRateToIls: string;
+  saleValueIls: string;
+  enteredBy: string;
+  enteredAt: string;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+  revision: number;
+  /** @nullable */
+  notes: string | null;
+}
+
+export interface CoopCost {
+  costId: number;
+  /** @nullable */
+  shipmentId: number | null;
+  description: string;
+  amountIls: string;
+  costDate: string;
+  enteredBy: string;
+  enteredAt: string;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+  revision: number;
+  /** @nullable */
+  notes: string | null;
+}
+
+export interface ProfitabilityShipment {
+  shipmentId: number;
+  /** @nullable */
+  shipDate: string | null;
+  /** @nullable */
+  destinationCountry: string | null;
+  /** @nullable */
+  weightKg: string | null;
+  sale: ShipmentSale | null;
+}
+
+export interface ProfitabilityTotals {
+  /** @nullable */
+  salesIls: string | null;
+  /** @nullable */
+  growerPaymentsIls: string | null;
+  costsIls: string;
+  /** @nullable */
+  surplusIls: string | null;
+  /** @nullable */
+  shippedWeightKg: string | null;
+  /** @nullable */
+  paymentWeightKg: string | null;
+}
+
+export interface ProfitabilityReport {
+  shipments: ProfitabilityShipment[];
+  costs: CoopCost[];
+  totals: ProfitabilityTotals;
+  salesCount: number;
+  costCount: number;
+  shipmentCount: number;
+  warnings: string[];
+}
+
+export interface ShipmentSaleInput {
+  /** @minimum 1 */
+  shipmentId: number;
+  /** @pattern ^[0-9]{1,16}(\.[0-9]{1,2})?$ */
+  saleAmount: string;
+  currency: ProfitabilityCurrency;
+  /** @pattern ^[0-9]{1,10}(\.[0-9]{1,8})?$ */
+  exchangeRateToIls: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  notes: string | null;
+  requestId: string;
+}
+
+export interface ShipmentSaleUpdate {
+  /** @pattern ^[0-9]{1,16}(\.[0-9]{1,2})?$ */
+  saleAmount: string;
+  currency: ProfitabilityCurrency;
+  /** @pattern ^[0-9]{1,10}(\.[0-9]{1,8})?$ */
+  exchangeRateToIls: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  notes: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  reason: string;
+  /** @minimum 1 */
+  revision: number;
+  requestId: string;
+}
+
+export interface CoopCostInput {
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  shipmentId: number | null;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  description: string;
+  /** @pattern ^[0-9]{1,16}(\.[0-9]{1,2})?$ */
+  amountIls: string;
+  /**
+     * Valid ISO calendar date
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  costDate: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  notes: string | null;
+  requestId: string;
+}
+
+export interface CoopCostUpdate {
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  shipmentId: number | null;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  description: string;
+  /** @pattern ^[0-9]{1,16}(\.[0-9]{1,2})?$ */
+  amountIls: string;
+  /**
+     * Valid ISO calendar date
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  costDate: string;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  notes: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  reason: string;
+  /** @minimum 1 */
+  revision: number;
+  requestId: string;
+}
+
 export interface ChangeOwnPasswordInput {
   /**
      * @minLength 1

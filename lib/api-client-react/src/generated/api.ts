@@ -30,6 +30,9 @@ import type {
   ChangeOwnPassword200,
   ChangeOwnPasswordInput,
   CompleteMissingDeliveryGrade200,
+  CoopCost,
+  CoopCostInput,
+  CoopCostUpdate,
   CooperativeDashboard,
   CooperativeEnvelope,
   CreateEmployeeRequest,
@@ -46,6 +49,10 @@ import type {
   PasswordLoginRequest,
   PaymentDispute,
   PaymentDisputeInput,
+  ProfitabilityReport,
+  ShipmentSale,
+  ShipmentSaleInput,
+  ShipmentSaleUpdate,
   TraceCommand,
   TraceState,
   TraceabilityReport,
@@ -79,6 +86,407 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetProfitabilityReportUrl = () => {
+
+
+
+
+  return `/api/growertrace/profitability`
+}
+
+export const getProfitabilityReport = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProfitabilityReport> => {
+
+  return customFetch<ProfitabilityReport>(getGetProfitabilityReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProfitabilityReportQueryKey = () => {
+    return [
+    `/api/growertrace/profitability`
+    ] as const;
+    }
+
+
+export const getGetProfitabilityReportQueryOptions = <TData = Awaited<ReturnType<typeof getProfitabilityReport>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfitabilityReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProfitabilityReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfitabilityReport>>> = ({ signal }) => getProfitabilityReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProfitabilityReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProfitabilityReportQueryResult = NonNullable<Awaited<ReturnType<typeof getProfitabilityReport>>>
+export type GetProfitabilityReportQueryError = ErrorType<unknown>
+
+
+
+export function useGetProfitabilityReport<TData = Awaited<ReturnType<typeof getProfitabilityReport>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfitabilityReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProfitabilityReportQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateShipmentSaleUrl = () => {
+
+
+
+
+  return `/api/growertrace/shipment-sales`
+}
+
+export const createShipmentSale = async (shipmentSaleInput: ShipmentSaleInput, options?: Parameters<typeof customFetch>[1]): Promise<ShipmentSale> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShipmentSale>(getCreateShipmentSaleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shipmentSaleInput)
+  }
+);}
+
+
+
+
+
+export const getCreateShipmentSaleMutationKey = () => ['createShipmentSale'] as const;
+
+export const getCreateShipmentSaleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShipmentSale>>, TError,CreateShipmentSaleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShipmentSale>>, TError,CreateShipmentSaleMutationVariables, TContext> => {
+
+const mutationKey = getCreateShipmentSaleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShipmentSale>>, CreateShipmentSaleMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createShipmentSale(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShipmentSaleMutationResult = NonNullable<Awaited<ReturnType<typeof createShipmentSale>>>
+    export type CreateShipmentSaleMutationBody = BodyType<ShipmentSaleInput>
+    export type CreateShipmentSaleMutationError = ErrorType<void>
+    export type CreateShipmentSaleMutationVariables = {data: BodyType<ShipmentSaleInput>}
+
+    export const useCreateShipmentSale = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShipmentSale>>, TError,CreateShipmentSaleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShipmentSale>>,
+        TError,
+        CreateShipmentSaleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateShipmentSaleMutationOptions(options));
+    }
+
+export const getUpdateShipmentSaleUrl = (id: number,) => {
+
+
+
+
+  return `/api/growertrace/shipment-sales/${id}`
+}
+
+export const updateShipmentSale = async (id: number,
+    shipmentSaleUpdate: ShipmentSaleUpdate, options?: Parameters<typeof customFetch>[1]): Promise<ShipmentSale> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShipmentSale>(getUpdateShipmentSaleUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shipmentSaleUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateShipmentSaleMutationKey = () => ['updateShipmentSale'] as const;
+
+export const getUpdateShipmentSaleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShipmentSale>>, TError,UpdateShipmentSaleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateShipmentSale>>, TError,UpdateShipmentSaleMutationVariables, TContext> => {
+
+const mutationKey = getUpdateShipmentSaleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateShipmentSale>>, UpdateShipmentSaleMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateShipmentSale(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateShipmentSaleMutationResult = NonNullable<Awaited<ReturnType<typeof updateShipmentSale>>>
+    export type UpdateShipmentSaleMutationBody = BodyType<ShipmentSaleUpdate>
+    export type UpdateShipmentSaleMutationError = ErrorType<void>
+    export type UpdateShipmentSaleMutationVariables = {id: number;data: BodyType<ShipmentSaleUpdate>}
+
+    export const useUpdateShipmentSale = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShipmentSale>>, TError,UpdateShipmentSaleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateShipmentSale>>,
+        TError,
+        UpdateShipmentSaleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateShipmentSaleMutationOptions(options));
+    }
+
+export const getCreateCoopCostUrl = () => {
+
+
+
+
+  return `/api/growertrace/coop-costs`
+}
+
+export const createCoopCost = async (coopCostInput: CoopCostInput, options?: Parameters<typeof customFetch>[1]): Promise<CoopCost> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoopCost>(getCreateCoopCostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coopCostInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCoopCostMutationKey = () => ['createCoopCost'] as const;
+
+export const getCreateCoopCostMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoopCost>>, TError,CreateCoopCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCoopCost>>, TError,CreateCoopCostMutationVariables, TContext> => {
+
+const mutationKey = getCreateCoopCostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCoopCost>>, CreateCoopCostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCoopCost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCoopCostMutationResult = NonNullable<Awaited<ReturnType<typeof createCoopCost>>>
+    export type CreateCoopCostMutationBody = BodyType<CoopCostInput>
+    export type CreateCoopCostMutationError = ErrorType<void>
+    export type CreateCoopCostMutationVariables = {data: BodyType<CoopCostInput>}
+
+    export const useCreateCoopCost = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoopCost>>, TError,CreateCoopCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCoopCost>>,
+        TError,
+        CreateCoopCostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCoopCostMutationOptions(options));
+    }
+
+export const getUpdateCoopCostUrl = (id: number,) => {
+
+
+
+
+  return `/api/growertrace/coop-costs/${id}`
+}
+
+export const updateCoopCost = async (id: number,
+    coopCostUpdate: CoopCostUpdate, options?: Parameters<typeof customFetch>[1]): Promise<CoopCost> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoopCost>(getUpdateCoopCostUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coopCostUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCoopCostMutationKey = () => ['updateCoopCost'] as const;
+
+export const getUpdateCoopCostMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoopCost>>, TError,UpdateCoopCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCoopCost>>, TError,UpdateCoopCostMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCoopCostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCoopCost>>, UpdateCoopCostMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCoopCost(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCoopCostMutationResult = NonNullable<Awaited<ReturnType<typeof updateCoopCost>>>
+    export type UpdateCoopCostMutationBody = BodyType<CoopCostUpdate>
+    export type UpdateCoopCostMutationError = ErrorType<void>
+    export type UpdateCoopCostMutationVariables = {id: number;data: BodyType<CoopCostUpdate>}
+
+    export const useUpdateCoopCost = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoopCost>>, TError,UpdateCoopCostMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCoopCost>>,
+        TError,
+        UpdateCoopCostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCoopCostMutationOptions(options));
+    }
 
 export const getChangeOwnPasswordUrl = () => {
 

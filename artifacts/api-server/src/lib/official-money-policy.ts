@@ -14,6 +14,8 @@ function scrub(value: unknown): unknown {
 }
 /** Redact only outbound copies; never rewrite historical audit entries. */
 export function withoutLegacyMoney<T extends {action: string}>(event: T): T {
+  if (["shipment.sale.create", "shipment.sale.update", "coop.cost.create", "coop.cost.update"].includes(event.action))
+    return structuredClone(event);
   if (inactiveMoneyActions.includes(event.action)) return {...event,details:officialMoneyOnlyMessage,before:null,after:null};
   return scrub(event) as T;
 }

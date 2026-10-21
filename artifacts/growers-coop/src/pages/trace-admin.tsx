@@ -255,6 +255,8 @@ export function Staff() {
 
 /* ---------- audit ---------- */
 const accountAction: Record<string, string> = {
+  "shipment.sale.create": "إدخال بيع شحنة", "shipment.sale.update": "تعديل بيع شحنة",
+  "coop.cost.create": "إدخال تكلفة", "coop.cost.update": "تعديل تكلفة",
   "payment.dispute.open": "تسجيل اعتراض على دفعة", "payment.dispute.close": "إغلاق اعتراض على دفعة",
   setDeliveryValue: "تسجيل أو تعديل قيمة التسليم",
   completeDeliveryGrade: "استكمال درجة الجودة",
@@ -263,13 +265,28 @@ const accountAction: Record<string, string> = {
 };
 const show = (v: unknown) => v == null ? "—" : Array.isArray(v) ? v.join("، ") || "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
 
+function AuditSaleConversion({ value, label }: { value: Record<string, unknown> | null; label: string }) {
+  if (!value || typeof value.saleAmount !== "string" || typeof value.currency !== "string" ||
+      typeof value.exchangeRateToIls !== "string" || typeof value.saleValueIls !== "string") return null;
+  return <p className="px-2 py-2 text-sm">{label}: <span className="num" dir="ltr">
+    {value.saleAmount} {value.currency} × {value.exchangeRateToIls} = {value.saleValueIls} ILS
+  </span></p>;
+}
+
 function Diff({ e }: { e: AccountAuditEvent }) {
   const keys = Array.from(new Set([...Object.keys(e.before ?? {}), ...Object.keys(e.after ?? {})]));
   const gradeKeys = new Set(["grade","recordedGrade","legacyGrade"]);
-  const fieldLabels: Record<string, string> = { deliveryValueIls: "قيمة التسليم (شيكل)", reason: "السبب", disputeFlag: "اعتراض مفتوح", disputeNotes: "سبب الاعتراض" };
+  const fieldLabels: Record<string, string> = {
+    deliveryValueIls: "قيمة التسليم (شيكل)", reason: "السبب", disputeFlag: "اعتراض مفتوح", disputeNotes: "سبب الاعتراض",
+    saleAmount: "مبلغ البيع الأصلي", currency: "العملة", exchangeRateToIls: "سعر الصرف إلى الشيكل",
+    saleValueIls: "قيمة البيع بالشيكل", shipmentId: "رقم الشحنة", amountIls: "التكلفة بالشيكل",
+    costDate: "تاريخ التكلفة", description: "الوصف", notes: "ملاحظات",
+  };
   if (!keys.length) return null;
   return (
     <div className="mt-2 overflow-x-auto rounded-md border text-xs">
+      <AuditSaleConversion value={e.before} label="البيع قبل التعديل" />
+      <AuditSaleConversion value={e.after} label="البيع بعد الحفظ" />
       {keys.some(k => gradeKeys.has(k)) && <GradeHelper />}
       <table className="w-full"><thead className="bg-muted/60 text-muted-foreground"><tr><th className="px-2 py-1 text-right font-normal">الحقل</th><th className="px-2 py-1 text-right font-normal">قبل</th><th className="px-2 py-1 text-right font-normal">بعد</th></tr></thead>
         <tbody>{keys.map((k) => {

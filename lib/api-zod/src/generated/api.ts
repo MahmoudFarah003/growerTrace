@@ -8,6 +8,207 @@
 import * as zod from 'zod';
 
 
+export const GetProfitabilityReportResponse = zod.object({
+  "shipments": zod.array(zod.object({
+  "shipmentId": zod.number().int(),
+  "shipDate": zod.string().nullable(),
+  "destinationCountry": zod.string().nullable(),
+  "weightKg": zod.string().nullable(),
+  "sale": zod.union([zod.object({
+  "saleId": zod.number().int(),
+  "shipmentId": zod.number().int(),
+  "saleAmount": zod.string(),
+  "currency": zod.enum(['EUR', 'SEK', 'GBP', 'CHF', 'USD', 'ILS']),
+  "exchangeRateToIls": zod.string(),
+  "saleValueIls": zod.string(),
+  "enteredBy": zod.string(),
+  "enteredAt": zod.string(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string().nullable(),
+  "revision": zod.number().int(),
+  "notes": zod.string().nullable()
+}),zod.null()])
+})),
+  "costs": zod.array(zod.object({
+  "costId": zod.number().int(),
+  "shipmentId": zod.number().int().nullable(),
+  "description": zod.string(),
+  "amountIls": zod.string(),
+  "costDate": zod.string(),
+  "enteredBy": zod.string(),
+  "enteredAt": zod.string(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string().nullable(),
+  "revision": zod.number().int(),
+  "notes": zod.string().nullable()
+})),
+  "totals": zod.object({
+  "salesIls": zod.string().nullable(),
+  "growerPaymentsIls": zod.string().nullable(),
+  "costsIls": zod.string(),
+  "surplusIls": zod.string().nullable(),
+  "shippedWeightKg": zod.string().nullable(),
+  "paymentWeightKg": zod.string().nullable()
+}),
+  "salesCount": zod.number().int(),
+  "costCount": zod.number().int(),
+  "shipmentCount": zod.number().int(),
+  "warnings": zod.array(zod.string())
+})
+
+
+
+export const createShipmentSaleBodySaleAmountRegExp = new RegExp('^[0-9]{1,16}(\\.[0-9]{1,2})?$');
+export const createShipmentSaleBodyExchangeRateToIlsRegExp = new RegExp('^[0-9]{1,10}(\\.[0-9]{1,8})?$');
+export const createShipmentSaleBodyNotesMax = 1000;
+
+
+
+export const CreateShipmentSaleBody = zod.object({
+  "shipmentId": zod.number().int().min(1),
+  "saleAmount": zod.string().regex(createShipmentSaleBodySaleAmountRegExp),
+  "currency": zod.enum(['EUR', 'SEK', 'GBP', 'CHF', 'USD', 'ILS']),
+  "exchangeRateToIls": zod.string().regex(createShipmentSaleBodyExchangeRateToIlsRegExp),
+  "notes": zod.string().max(createShipmentSaleBodyNotesMax).nullable(),
+  "requestId": zod.string().uuid()
+})
+
+export const CreateShipmentSaleResponse = zod.object({
+  "saleId": zod.number().int(),
+  "shipmentId": zod.number().int(),
+  "saleAmount": zod.string(),
+  "currency": zod.enum(['EUR', 'SEK', 'GBP', 'CHF', 'USD', 'ILS']),
+  "exchangeRateToIls": zod.string(),
+  "saleValueIls": zod.string(),
+  "enteredBy": zod.string(),
+  "enteredAt": zod.string(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string().nullable(),
+  "revision": zod.number().int(),
+  "notes": zod.string().nullable()
+})
+
+
+
+
+
+export const UpdateShipmentSaleParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const updateShipmentSaleBodySaleAmountRegExp = new RegExp('^[0-9]{1,16}(\\.[0-9]{1,2})?$');
+export const updateShipmentSaleBodyExchangeRateToIlsRegExp = new RegExp('^[0-9]{1,10}(\\.[0-9]{1,8})?$');
+export const updateShipmentSaleBodyNotesMax = 1000;
+
+export const updateShipmentSaleBodyReasonMax = 1000;
+
+
+
+
+export const UpdateShipmentSaleBody = zod.object({
+  "saleAmount": zod.string().regex(updateShipmentSaleBodySaleAmountRegExp),
+  "currency": zod.enum(['EUR', 'SEK', 'GBP', 'CHF', 'USD', 'ILS']),
+  "exchangeRateToIls": zod.string().regex(updateShipmentSaleBodyExchangeRateToIlsRegExp),
+  "notes": zod.string().max(updateShipmentSaleBodyNotesMax).nullable(),
+  "reason": zod.string().min(1).max(updateShipmentSaleBodyReasonMax),
+  "revision": zod.number().int().min(1),
+  "requestId": zod.string().uuid()
+})
+
+export const UpdateShipmentSaleResponse = zod.object({
+  "saleId": zod.number().int(),
+  "shipmentId": zod.number().int(),
+  "saleAmount": zod.string(),
+  "currency": zod.enum(['EUR', 'SEK', 'GBP', 'CHF', 'USD', 'ILS']),
+  "exchangeRateToIls": zod.string(),
+  "saleValueIls": zod.string(),
+  "enteredBy": zod.string(),
+  "enteredAt": zod.string(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string().nullable(),
+  "revision": zod.number().int(),
+  "notes": zod.string().nullable()
+})
+
+
+
+export const createCoopCostBodyDescriptionMax = 500;
+
+export const createCoopCostBodyAmountIlsRegExp = new RegExp('^[0-9]{1,16}(\\.[0-9]{1,2})?$');
+export const createCoopCostBodyCostDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createCoopCostBodyNotesMax = 1000;
+
+
+
+export const CreateCoopCostBody = zod.object({
+  "shipmentId": zod.number().int().min(1).nullable(),
+  "description": zod.string().min(1).max(createCoopCostBodyDescriptionMax),
+  "amountIls": zod.string().regex(createCoopCostBodyAmountIlsRegExp),
+  "costDate": zod.string().regex(createCoopCostBodyCostDateRegExp).describe('Valid ISO calendar date'),
+  "notes": zod.string().max(createCoopCostBodyNotesMax).nullable(),
+  "requestId": zod.string().uuid()
+})
+
+export const CreateCoopCostResponse = zod.object({
+  "costId": zod.number().int(),
+  "shipmentId": zod.number().int().nullable(),
+  "description": zod.string(),
+  "amountIls": zod.string(),
+  "costDate": zod.string(),
+  "enteredBy": zod.string(),
+  "enteredAt": zod.string(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string().nullable(),
+  "revision": zod.number().int(),
+  "notes": zod.string().nullable()
+})
+
+
+
+
+
+export const UpdateCoopCostParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+export const updateCoopCostBodyDescriptionMax = 500;
+
+export const updateCoopCostBodyAmountIlsRegExp = new RegExp('^[0-9]{1,16}(\\.[0-9]{1,2})?$');
+export const updateCoopCostBodyCostDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateCoopCostBodyNotesMax = 1000;
+
+export const updateCoopCostBodyReasonMax = 1000;
+
+
+
+
+export const UpdateCoopCostBody = zod.object({
+  "shipmentId": zod.number().int().min(1).nullable(),
+  "description": zod.string().min(1).max(updateCoopCostBodyDescriptionMax),
+  "amountIls": zod.string().regex(updateCoopCostBodyAmountIlsRegExp),
+  "costDate": zod.string().regex(updateCoopCostBodyCostDateRegExp).describe('Valid ISO calendar date'),
+  "notes": zod.string().max(updateCoopCostBodyNotesMax).nullable(),
+  "reason": zod.string().min(1).max(updateCoopCostBodyReasonMax),
+  "revision": zod.number().int().min(1),
+  "requestId": zod.string().uuid()
+})
+
+export const UpdateCoopCostResponse = zod.object({
+  "costId": zod.number().int(),
+  "shipmentId": zod.number().int().nullable(),
+  "description": zod.string(),
+  "amountIls": zod.string(),
+  "costDate": zod.string(),
+  "enteredBy": zod.string(),
+  "enteredAt": zod.string(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string().nullable(),
+  "revision": zod.number().int(),
+  "notes": zod.string().nullable()
+})
+
+
 export const changeOwnPasswordBodyCurrentPasswordMax = 128;
 
 export const changeOwnPasswordBodyNewPasswordMin = 12;

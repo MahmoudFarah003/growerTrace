@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/trace";
 import { DailyDeliveriesChart, buildDays, dayFullFormat } from "@/components/daily-deliveries-chart";
 import { GradeDisplay, GradeHelper } from "@/components/trace-ui";
+import { ProfitabilitySection } from "@/components/profitability/profitability-section";
 
 const nf = new Intl.NumberFormat("ar-EG");
 const nf1 = new Intl.NumberFormat("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -172,6 +173,8 @@ export default function Overview() {
           </>}
         </section>
       </>}
+
+      <ProfitabilitySection />
     </div>
   );
 }

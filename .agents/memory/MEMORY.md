@@ -3,3 +3,4 @@
 - [Correction boundaries](correction-boundaries.md) — data-entry corrections must not rewrite the source identity or measurements underlying downstream facts.
 - [Account entry](account-entry-policy.md) — user wants account creation on the application screen; signup must not grant administrator authority.
 - [Official payments](official-payments.md) — seasonal amounts stay authoritative; manual delivery values and staff-managed disputes are separate, audited exceptions.
+- [Profitability](profitability-policy.md) — preliminary partial-sales surplus, manual FX, untouched grower entitlements, and no seeded financial records.
