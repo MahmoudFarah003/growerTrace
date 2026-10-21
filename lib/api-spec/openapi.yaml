@@ -15,6 +15,15 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /growertrace/dashboard:
+    get:
+      operationId: getCooperativeDashboard
+      responses:
+        '200':
+          description: Current-season operational metrics from source records
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CooperativeDashboard'}
   /growertrace/traceability-report:
     get:
       operationId: getTraceabilityReport
@@ -414,6 +423,65 @@ components:
       schema:
         type: string
   schemas:
+    DashboardCertificationShipment:
+      type: object
+      required: [id, buyerName, ready, completeCount, deliveryCount]
+      properties:
+        id: {type: integer}
+        buyerName: {type: [string, "null"]}
+        ready: {type: boolean}
+        completeCount: {type: integer}
+        deliveryCount: {type: integer}
+    CooperativeDashboard:
+      type: object
+      required: [season, dateFrom, dateTo, averagePaymentDays, paidIncludedCount, paidMissingDeliveryCount, unpaidCount, disputeCount, totalPayments, completeShipments, totalShipments, certificationShipments, completeDeliveries, totalDeliveries, deliveryCompletenessPercent, dailyDeliveries, incompleteDeliveries, disputedPayments]
+      properties:
+        season: {type: [string, "null"]}
+        dateFrom: {type: [string, "null"]}
+        dateTo: {type: [string, "null"]}
+        averagePaymentDays: {type: [number, "null"]}
+        paidIncludedCount: {type: integer}
+        paidMissingDeliveryCount: {type: integer}
+        unpaidCount: {type: integer}
+        disputeCount: {type: integer}
+        totalPayments: {type: integer}
+        completeShipments: {type: integer}
+        totalShipments: {type: integer}
+        certificationShipments:
+          type: array
+          items: {$ref: '#/components/schemas/DashboardCertificationShipment'}
+        completeDeliveries: {type: integer}
+        totalDeliveries: {type: integer}
+        deliveryCompletenessPercent: {type: number}
+        dailyDeliveries:
+          type: array
+          items:
+            type: object
+            required: [date, count]
+            properties:
+              date: {type: string}
+              count: {type: integer}
+        incompleteDeliveries:
+          type: array
+          items:
+            type: object
+            required: [id, growerId, growerName, notes, reasons]
+            properties:
+              id: {type: integer}
+              growerId: {type: [integer, "null"]}
+              growerName: {type: [string, "null"]}
+              notes: {type: [string, "null"]}
+              reasons: {type: array, items: {type: string}}
+        disputedPayments:
+          type: array
+          items:
+            type: object
+            required: [id, growerId, growerName, notes]
+            properties:
+              id: {type: integer}
+              growerId: {type: integer}
+              growerName: {type: string}
+              notes: {type: [string, "null"]}
     TraceabilityDelivery:
       type: object
       required: [id, growerId, growerName, village, date, weightKg, grade, graderName, legible, notes, complete, reasons]

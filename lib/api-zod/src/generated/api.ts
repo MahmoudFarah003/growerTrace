@@ -8,6 +8,48 @@
 import * as zod from 'zod';
 
 
+export const GetCooperativeDashboardResponse = zod.object({
+  "season": zod.string().nullable(),
+  "dateFrom": zod.string().nullable(),
+  "dateTo": zod.string().nullable(),
+  "averagePaymentDays": zod.number().nullable(),
+  "paidIncludedCount": zod.number().int(),
+  "paidMissingDeliveryCount": zod.number().int(),
+  "unpaidCount": zod.number().int(),
+  "disputeCount": zod.number().int(),
+  "totalPayments": zod.number().int(),
+  "completeShipments": zod.number().int(),
+  "totalShipments": zod.number().int(),
+  "certificationShipments": zod.array(zod.object({
+  "id": zod.number().int(),
+  "buyerName": zod.string().nullable(),
+  "ready": zod.boolean(),
+  "completeCount": zod.number().int(),
+  "deliveryCount": zod.number().int()
+})),
+  "completeDeliveries": zod.number().int(),
+  "totalDeliveries": zod.number().int(),
+  "deliveryCompletenessPercent": zod.number(),
+  "dailyDeliveries": zod.array(zod.object({
+  "date": zod.string(),
+  "count": zod.number().int()
+})),
+  "incompleteDeliveries": zod.array(zod.object({
+  "id": zod.number().int(),
+  "growerId": zod.number().int().nullable(),
+  "growerName": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "reasons": zod.array(zod.string())
+})),
+  "disputedPayments": zod.array(zod.object({
+  "id": zod.number().int(),
+  "growerId": zod.number().int(),
+  "growerName": zod.string(),
+  "notes": zod.string().nullable()
+}))
+})
+
+
 export const GetTraceabilityReportResponse = zod.object({
   "cooperativeName": zod.string(),
   "generatedAt": zod.string(),

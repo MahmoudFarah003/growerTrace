@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Download, Printer, AlertTriangle, ArrowRight, FileWarning, Ship, Info } from "lucide-react";
 import {
   useGetOfficialPaymentsReport, getGetOfficialPaymentsReportQueryKey, useCompleteMissingDeliveryGrade,
-  getGetTraceStateQueryKey, getGetTraceSummaryQueryKey, getGetTraceabilityReportQueryKey,
+  getGetTraceStateQueryKey, getGetTraceSummaryQueryKey, getGetTraceabilityReportQueryKey, getGetCooperativeDashboardQueryKey,
   type OfficialPaymentsReport, type OfficialReportGrower, type OfficialReportDelivery,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
@@ -184,6 +184,7 @@ function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsRep
         qc.invalidateQueries({ queryKey: getGetTraceStateQueryKey() }),
         qc.invalidateQueries({ queryKey: getGetTraceSummaryQueryKey() }),
         qc.invalidateQueries({ queryKey: getGetTraceabilityReportQueryKey() }),
+        qc.invalidateQueries({ queryKey: getGetCooperativeDashboardQueryKey() }),
       ]);
     } catch (e) { setErr(errMsg(e)); }
   }

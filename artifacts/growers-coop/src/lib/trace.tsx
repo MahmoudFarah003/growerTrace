@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useExecuteTraceCommand, getGetTraceStateQueryKey } from "@workspace/api-client-react";
+import { useExecuteTraceCommand, getGetTraceStateQueryKey, getGetCooperativeDashboardQueryKey } from "@workspace/api-client-react";
 import type { TraceState, TraceCommandAction, Delivery, Payment, Shipment, ShipmentLine, Grower } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Perm } from "./account-permissions";
@@ -102,6 +102,7 @@ export function TraceProvider({ state, refetch, children }: { state: TraceState;
       qc.setQueryData(getGetTraceStateQueryKey(), updated);
       retryRequest.current = null;
       await qc.invalidateQueries({ queryKey: getGetTraceStateQueryKey() });
+      await qc.invalidateQueries({ queryKey: getGetCooperativeDashboardQueryKey() });
       toast({ title: "تم الحفظ", description: actionLabel[action] });
       return updated;
     } catch (e) {

@@ -28,6 +28,7 @@ import type {
   AuthUserEnvelope,
   AuthenticatedUserEnvelope,
   CompleteMissingDeliveryGrade200,
+  CooperativeDashboard,
   CooperativeEnvelope,
   CreateEmployeeRequest,
   EmployeeCreatedEnvelope,
@@ -74,6 +75,77 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetCooperativeDashboardUrl = () => {
+
+
+
+
+  return `/api/growertrace/dashboard`
+}
+
+export const getCooperativeDashboard = async ( options?: Parameters<typeof customFetch>[1]): Promise<CooperativeDashboard> => {
+
+  return customFetch<CooperativeDashboard>(getGetCooperativeDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCooperativeDashboardQueryKey = () => {
+    return [
+    `/api/growertrace/dashboard`
+    ] as const;
+    }
+
+
+export const getGetCooperativeDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getCooperativeDashboard>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCooperativeDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCooperativeDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCooperativeDashboard>>> = ({ signal }) => getCooperativeDashboard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCooperativeDashboard>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCooperativeDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getCooperativeDashboard>>>
+export type GetCooperativeDashboardQueryError = ErrorType<unknown>
+
+
+
+export function useGetCooperativeDashboard<TData = Awaited<ReturnType<typeof getCooperativeDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCooperativeDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCooperativeDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetTraceabilityReportUrl = () => {
 

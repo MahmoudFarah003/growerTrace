@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { Download, Printer, FileWarning, CheckCircle2, AlertTriangle, Settings2, Clock } from "lucide-react";
 import {
   useGetTraceabilityReport, getGetTraceabilityReportQueryKey,
@@ -162,7 +162,10 @@ export default function Traceability() {
   const { user } = useAuth();
   const q = useGetTraceabilityReport({ query: { queryKey: getGetTraceabilityReportQueryKey(), refetchInterval: 30000, refetchOnMount: "always", refetchOnWindowFocus: true } });
   const r = q.data;
-  const [sel, setSel] = useState<number | null>(null);
+  const search = useSearch();
+  const wanted = useMemo(() => { const v = Number(new URLSearchParams(search).get("shipment")); return Number.isInteger(v) && v > 0 ? v : null; }, [search]);
+  const [sel, setSel] = useState<number | null>(wanted);
+  useEffect(() => { if (wanted != null) setSel(wanted); }, [wanted]);
   const ships = useMemo(() => r?.shipments ?? [], [r]);
   useEffect(() => { if (ships.length && (sel == null || !ships.some((x) => x.id === sel))) setSel(ships[0].id); }, [ships, sel]);
   const s = ships.find((x) => x.id === sel);

@@ -8,6 +8,12 @@ The payments table is authoritative: calculated_share_kg is the official share a
 
 **How to apply:** Show gross delivered weight, official share and their neutral difference; where share is lower, state that the reason is not recorded. amount_ils / calculated_share_kg is informational only; guard zero or missing share. Dispute flag overrides status; otherwise paid_date present means paid, absent means unpaid.
 
+The board dashboard's payment-duration metric is the average of paid_date minus each grower's LAST delivery date, considering paid payments only. Show unpaid payment count separately. Never add a previous-season comparison without actual previous-season data.
+
+**Why:** The user explicitly specified the last delivery, not the first or average delivery date, and the dataset contains only one season.
+
+**How to apply:** Exclude paid rows lacking a last-delivery date from the duration average and disclose that excluded count; do not silently substitute zero days. Use the same traceability completeness definition for delivery and shipment dashboard cards.
+
 For the current single-season dataset, derive the displayed range from MIN/MAX delivery dates. Do not hardcode dates or silently assign all deliveries to multiple seasons if another season appears.
 
 **Why:** The user approved this derivation for one season, but there is no delivery-to-season relationship.

@@ -5,6 +5,64 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface DashboardCertificationShipment {
+  id: number;
+  /** @nullable */
+  buyerName: string | null;
+  ready: boolean;
+  completeCount: number;
+  deliveryCount: number;
+}
+
+export type CooperativeDashboardDailyDeliveriesItem = {
+  date: string;
+  count: number;
+};
+
+export type CooperativeDashboardIncompleteDeliveriesItem = {
+  id: number;
+  /** @nullable */
+  growerId: number | null;
+  /** @nullable */
+  growerName: string | null;
+  /** @nullable */
+  notes: string | null;
+  reasons: string[];
+};
+
+export type CooperativeDashboardDisputedPaymentsItem = {
+  id: number;
+  growerId: number;
+  growerName: string;
+  /** @nullable */
+  notes: string | null;
+};
+
+export interface CooperativeDashboard {
+  /** @nullable */
+  season: string | null;
+  /** @nullable */
+  dateFrom: string | null;
+  /** @nullable */
+  dateTo: string | null;
+  /** @nullable */
+  averagePaymentDays: number | null;
+  paidIncludedCount: number;
+  paidMissingDeliveryCount: number;
+  unpaidCount: number;
+  disputeCount: number;
+  totalPayments: number;
+  completeShipments: number;
+  totalShipments: number;
+  certificationShipments: DashboardCertificationShipment[];
+  completeDeliveries: number;
+  totalDeliveries: number;
+  deliveryCompletenessPercent: number;
+  dailyDeliveries: CooperativeDashboardDailyDeliveriesItem[];
+  incompleteDeliveries: CooperativeDashboardIncompleteDeliveriesItem[];
+  disputedPayments: CooperativeDashboardDisputedPaymentsItem[];
+}
+
 export interface TraceabilityDelivery {
   id: number;
   /** @nullable */
