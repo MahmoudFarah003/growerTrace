@@ -185,7 +185,7 @@ export function QuickDeliveries() {
   const gname = (id: string) => s.growers.find((g) => g.id === id)?.name ?? UNKNOWN;
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHead kicker="الميزان" title="تسجيل تسليم" sub="مزارع، وزن، درجة الجودة، مقيّم، ثم حفظ." />
+      <PageHead kicker="الميزان" title="تسليم المحصول" sub="مزارع، وزن، درجة الجودة، مقيّم، ثم حفظ." />
       {allowed && (
         <Panel>
           {s.growers.length === 0 ? <Empty title="سجّل مزارعاً أولاً" body="لا يمكن استلام توريد دون مزارع." href="/growers" cta="إلى المزارعين" /> :

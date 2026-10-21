@@ -12,7 +12,7 @@ import { Btn, Skeleton } from "@/components/trace-ui";
 import { cn } from "@/lib/utils";
 
 const mainNav: { href: string; label: string; icon: typeof LayoutGrid }[] = [
-  { href: "/deliveries", label: "تسجيل تسليم", icon: Truck },
+  { href: "/deliveries", label: "تسليم المحصول", icon: Truck },
   { href: "/payments", label: "الدفعات", icon: Wallet },
   { href: "/shipments", label: "التتبع", icon: Ship },
   { href: "/", label: "لوحة المتابعة", icon: LayoutGrid },
