@@ -9,6 +9,8 @@ import {
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { can, dt } from "@/lib/trace";
+import { DeliveryValueEditor } from "@/components/delivery-value";
+import { DELIVERY_VALUE_NOTE } from "@/lib/delivery-value";
 import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls, GradeDisplay, GradeHelper, GRADE_HELPER, gradeText } from "@/components/trace-ui";
 
 const fmt = (n: number | null | undefined, d = 3) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
@@ -270,13 +272,15 @@ export function PaymentDetail() {
             </section>)}
 
           <section><h2 className="font-display mb-2 text-base">جميع التسليمات المصدر ({g.deliveries.length})</h2><p className="mb-2 text-xs text-muted-foreground">درجة الجودة: <span dir="ltr">{GRADE_HELPER}</span></p>
-            <Table head={["الرقم", "التاريخ", "الوزن", "درجة الجودة", "المقيّم", "ملاحظات", "الشحن"]}>
+            <p className="mb-2 text-xs text-muted-foreground">{DELIVERY_VALUE_NOTE}</p>
+            <Table head={["الرقم", "التاريخ", "الوزن", "درجة الجودة", "المقيّم", "قيمة التسليم (شيكل)", "ملاحظات", "الشحن"]}>
               {g.deliveries.map((d) => (
                 <tr key={d.id} id={`delivery-${d.id}`} tabIndex={-1} className={`align-top outline-none ${String(d.id) === focusId ? "ring-2 ring-inset ring-primary" : ""} ${d.grade == null || d.grade.trim() === "" ? "bg-[hsl(48_90%_94%)]" : ""}`} data-testid={`row-delivery-${d.id}`}>
                   <td className="num px-3 py-2">#{d.id}</td><td className="num px-3 py-2">{d.date ?? "غير مسجل"}</td><td className="num px-3 py-2">{kgv(d.weightKg)}</td>
                   <td className="px-3 py-2"><GradeDisplay grade={d.grade} />
                     {d.gradeCompletedAt && <div className="num text-[11px] text-muted-foreground">استُكملت {dt(d.gradeCompletedAt)}{d.gradeRecordedBy ? ` — ${d.gradeRecordedBy}` : ""}</div>}</td>
                   <td className="px-3 py-2">{d.graderName ?? "—"}</td>
+                  <td className="px-3 py-2"><DeliveryValueEditor deliveryId={String(d.id)} value={d.deliveryValueIls} /></td>
                   <td className="px-3 py-2 text-xs">{d.notes ?? "—"}{d.legible === false && <div className="text-muted-foreground">السجل الورقي غير مقروء</div>}</td>
                   <td className="px-3 py-2">{d.unshipped ? <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[11px]">غير مشحونة بعد</span> : "—"}</td>
                 </tr>))}

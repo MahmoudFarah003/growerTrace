@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useExecuteTraceCommand, getGetTraceStateQueryKey, getGetCooperativeDashboardQueryKey } from "@workspace/api-client-react";
+import { useExecuteTraceCommand, getGetTraceStateQueryKey, getGetCooperativeDashboardQueryKey, getGetOfficialPaymentsReportQueryKey } from "@workspace/api-client-react";
 import type { TraceState, TraceCommandAction, Delivery, Payment, Shipment, ShipmentLine, Grower } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Perm } from "./account-permissions";
@@ -15,6 +15,7 @@ export const statusLabel: Record<string, string> = {
   received: "مُستلمة", evaluated: "مُقيّمة", approved: "معتمدة", preparing: "قيد التجهيز", shipped: "مشحونة", delivered: "مُسلّمة",
 };
 export const actionLabel: Record<string, string> = {
+  setDeliveryValue: "تسجيل أو تعديل قيمة التسليم",
   addGrower: "إضافة مزارع", addDelivery: "استلام توريد", evaluate: "تقييم درجة الجودة", approveDelivery: "اعتماد توريد", addPrice: "اعتماد سعر",
   addPayment: "تسجيل دفعة", createShipment: "إنشاء شحنة", addBuyer: "إضافة مشترٍ", updateShipment: "تحديث شحنة", setStaff: "تعيين صلاحية", editGrower: "تعديل مزارع", editDelivery: "تعديل توريد",
 };
@@ -105,6 +106,7 @@ export function TraceProvider({ state, refetch, children }: { state: TraceState;
       retryRequest.current = null;
       await qc.invalidateQueries({ queryKey: getGetTraceStateQueryKey() });
       await qc.invalidateQueries({ queryKey: getGetCooperativeDashboardQueryKey() });
+      await qc.invalidateQueries({ queryKey: getGetOfficialPaymentsReportQueryKey() });
       toast({ title: "تم الحفظ", description: actionLabel[action] });
       return updated;
     } catch (e) {

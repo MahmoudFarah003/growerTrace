@@ -15,6 +15,7 @@ export const TraceCommandAction = {
   addBuyer: 'addBuyer',
   addDelivery: 'addDelivery',
   editDelivery: 'editDelivery',
+  setDeliveryValue: 'setDeliveryValue',
   evaluate: 'evaluate',
   approveDelivery: 'approveDelivery',
   addPrice: 'addPrice',

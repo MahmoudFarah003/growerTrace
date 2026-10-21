@@ -19,10 +19,14 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(
 );
 const kg = z.number().finite().positive().max(1e7).refine(n => Math.abs(n * 1000 - Math.round(n * 1000)) < 0.00001, "الوزن حتى ثلاث منازل عشرية");
 const amount = z.number().finite().positive().max(1e9).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "المبلغ حتى منزلتين عشريتين");
+// No coercion: blank input must be mapped to null by the caller, never to zero.
+const deliveryValue = z.number().finite().nonnegative().max(9999999999.99)
+  .refine(n => /^\d+(?:\.\d{1,2})?$/.test(String(n)), "قيمة التسليم حتى منزلتين عشريتين").nullable();
 const currency = z.enum(["JOD", "USD", "ILS", "EUR"]);
 const optionalText = z.string().trim().max(500).default("");
 const intakeFields = {
   growerId: text,
+  deliveryValueIls: deliveryValue.optional(),
   crop: optionalText,
   weight: kg.max(99999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "وزن الاستلام حتى منزلتين عشريتين"),
   date: day,
@@ -61,9 +65,11 @@ const schemas = {
   editGrower: z.object({ growerId: text, name: text, village: optionalText, phone: optionalText,
     hectares: z.number().finite().nonnegative().max(999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001).optional() }),
   editDelivery: z.object({ deliveryId: text, ...intakeFields, reason: optionalText }),
+  setDeliveryValue: z.object({ deliveryId: text, deliveryValueIls: deliveryValue, expectedValue: deliveryValue, reason: text }),
 };
 const allowed: Record<TraceCommand["action"], string> = {
   addGrower: "farmers.create", editGrower: "farmers.edit", editDelivery: "deliveries.edit",
+  setDeliveryValue: "deliveries.edit",
   addBuyer: "shipping", addDelivery: "deliveries.create", evaluate: "evaluation",
   approveDelivery: "approval", addPrice: "admin", addPayment: "finance",
   createShipment: "shipping", updateShipment: "shipping", setStaff: "admin",
@@ -87,7 +93,10 @@ function find<T extends {id: string}>(rows: T[], id: string): T {
 }
 export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now = new Date().toISOString()) {
   const permissions: readonly string[] = user.permissions ?? rolePermissions[user.role] ?? [];
-  if (!permissions.includes(allowed[command.action])) throw new DomainError("لا تملك صلاحية تنفيذ هذه العملية", 403);
+  const canSetValue = command.action === "setDeliveryValue" && permissions.includes("read")
+    && (permissions.includes("finance") || permissions.includes("deliveries.edit"));
+  if (command.action === "setDeliveryValue" ? !canSetValue : !permissions.includes(allowed[command.action]))
+    throw new DomainError("لا تملك صلاحية تنفيذ هذه العملية", 403);
   // Deliberately before replay handling: old idempotency keys cannot revive this path.
   if (inactiveMoneyActions.includes(command.action)) throw new DomainError(officialMoneyOnlyMessage,410);
   if (command.action === "setStaff") throw new DomainError("استخدم إدارة حسابات الموظفين لتعديل الصلاحيات", 403);
@@ -101,6 +110,17 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
   let before: Record<string, unknown> | undefined;
   let after: Record<string, unknown> | undefined;
   switch (command.action) {
+    case "setDeliveryValue": {
+      const p = schemas.setDeliveryValue.parse(command.payload);
+      const d = find(s.deliveries,p.deliveryId); entityId = d.id;
+      const current = d.deliveryValueIls ?? null;
+      if (current !== p.expectedValue) throw new DomainError("تغيرت قيمة التسليم. حدّث الصفحة وراجع القيمة قبل إعادة الحفظ",409);
+      before = {deliveryValueIls:current};
+      d.deliveryValueIls = p.deliveryValueIls;
+      after = {deliveryValueIls:p.deliveryValueIls,reason:p.reason};
+      details = `${d.number} — ${p.reason}`;
+      break;
+    }
     case "editGrower": {
       const {growerId, ...fields} = schemas.editGrower.parse(command.payload);
       const g = find(s.growers,growerId); entityId = g.id;
@@ -118,8 +138,8 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
         throw new DomainError("يلزم إكمال بيانات الإيصال وسبب التعديل");
       if (fields.intakeReference && fields.intakeReference !== d.intakeReference) throw new DomainError("لا يمكن تغيير هوية الإيصال");
       validateRecordedIntake(s, fields, now);
-      before = { ...structuredClone(d) };
-      Object.assign(d,fields); after = { ...fields, reason }; details = `${d.number}${reason ? ` — ${reason}` : ""}`; break;
+      before = { ...structuredClone(d), deliveryValueIls:d.deliveryValueIls ?? null };
+      Object.assign(d,fields); after = { ...fields, deliveryValueIls:d.deliveryValueIls ?? null, reason }; details = `${d.number}${reason ? ` — ${reason}` : ""}`; break;
     }
     case "addGrower": {
       const p = schemas.addGrower.parse(command.payload);
@@ -136,7 +156,9 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
         throw new DomainError("تم تسجيل هذا الإيصال مسبقًا؛ حدّث قائمة التسليمات",409);
       validateRecordedIntake(s, p, now);
       const number = `GT-${String(s.deliveries.length + 1).padStart(6, "0")}`;
-      s.deliveries.push({id, number, ...p, createdBy: user.name, createdAt: now, status: "received", evaluations: []});
+      s.deliveries.push({id, number, ...p, deliveryValueIls:p.deliveryValueIls ?? null, createdBy: user.name, createdAt: now, status: "received", evaluations: []});
+      before = {deliveryValueIls:null};
+      after = {...p,deliveryValueIls:p.deliveryValueIls ?? null};
       details = number; break;
     }
     case "evaluate": {

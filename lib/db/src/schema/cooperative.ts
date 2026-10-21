@@ -1,4 +1,5 @@
-import { pgTable, integer, text, numeric, boolean, date, jsonb, primaryKey, foreignKey, unique } from "drizzle-orm/pg-core";
+import { pgTable, integer, text, numeric, boolean, date, jsonb, primaryKey, foreignKey, unique, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { cooperativesTable } from "./identity";
 
 // Source columns reflect the pre-existing cooperative schema exactly.
@@ -17,6 +18,7 @@ export const deliveries = pgTable("deliveries", {
   growerId: integer("grower_id").notNull(),
   deliveryDate: date("delivery_date", { mode: "string" }),
   grossWeightKg: numeric("gross_weight_kg", { precision: 10, scale: 2 }),
+  deliveryValueIls: numeric("delivery_value_ils", { precision: 12, scale: 2 }),
   grade: text("grade"),
   graderName: text("grader_name"),
   legible: boolean("legible"),
@@ -24,6 +26,7 @@ export const deliveries = pgTable("deliveries", {
   workflow: jsonb("workflow"),
 }, table => [
   unique("deliveries_tenant_id_key").on(table.cooperativeId, table.deliveryId),
+  check("deliveries_delivery_value_ils_check", sql`${table.deliveryValueIls} >= 0`),
   foreignKey({ name: "deliveries_tenant_grower_fkey", columns: [table.cooperativeId, table.growerId], foreignColumns: [growers.cooperativeId, growers.growerId] }),
   foreignKey({ name: "deliveries_grower_id_fkey", columns: [table.growerId], foreignColumns: [growers.growerId] }),
 ]);

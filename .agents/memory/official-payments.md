@@ -6,7 +6,13 @@ The payments table is authoritative: calculated_share_kg is the official share a
 
 The user explicitly said they did not request a Prices/Tariff screen. Keep it out of navigation, and do not introduce tariff-based calculations into official Payments. Preserve all existing records when retiring that UI.
 
-The user subsequently explicitly required the old tariff-based approval path to be inactive everywhere, not just hidden. Preserve its source code and stored data, but reject tariff approval, price creation, derived-payment commands and old financial statement exports; do not expose old calculated amounts through other screens or audit payloads. Only official share/amount are displayed; the previously requested informational per-kg rate is now hidden as well.
+The user subsequently explicitly required the old tariff-based approval path to be inactive everywhere, not just hidden. Preserve its source code and stored data, but reject tariff approval, price creation, derived-payment commands and old financial statement exports; do not expose old calculated amounts through other screens or audit payloads. The previously requested informational per-kg rate remains hidden.
+
+The user approved a narrow exception: an optional, manually entered ILS value for each individual delivery, stored separately from seasonal entitlements and shown alongside that delivery in payment details. Existing delivery values must start missing, not zero; entering, editing or clearing this field must be audited. This does not authorize a price-per-kg formula, tariff calculation, or automatic update of the official seasonal payment.
+
+**Why:** The user explicitly clarified “قيمة هذا التسليم فقط بالشيكل” and approved adding a delivery column “مع إبقاء مستحقات الموسم كما هي”.
+
+**How to apply:** Label manual delivery value separately from official seasonal amounts, retain actor/time/before/after attribution, and never overwrite source weight/grade/provenance just to correct this manual value.
 
 **Why:** Pricing controls imply an authority to recalculate entitlements that the user has not granted.
 

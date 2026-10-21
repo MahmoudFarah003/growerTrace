@@ -19,7 +19,7 @@ export async function readOfficialPayments(c: PoolClient, cooperativeId: number,
   const payments = await c.query("SELECT grower_id,calculated_share_kg,amount_ils,paid_date::text,dispute_flag,dispute_notes FROM payments WHERE cooperative_id=$1 AND season=$2", [cooperativeId, season]);
   if (new Set(payments.rows.map(p => p.grower_id)).size !== payments.rows.length)
     throw new DomainError("توجد عدة قيم رسمية للمزارع في الموسم نفسه؛ لا يمكن جمعها دون تحديد المقصود بالسجلات.", 409);
-  const source = await c.query(`SELECT d.delivery_id,d.grower_id,d.delivery_date::text,d.gross_weight_kg,d.grade,d.grader_name,d.notes,d.legible,
+  const source = await c.query(`SELECT d.delivery_id,d.grower_id,d.delivery_date::text,d.gross_weight_kg,d.delivery_value_ils,d.grade,d.grader_name,d.notes,d.legible,
     NOT EXISTS(SELECT 1 FROM shipment_deliveries sd WHERE sd.cooperative_id=d.cooperative_id AND sd.delivery_id=d.delivery_id) AS unshipped,
     a.created_at AS grade_completed_at,a.actor_name AS grade_recorded_by
     FROM deliveries d
@@ -39,6 +39,7 @@ export async function readOfficialPayments(c: PoolClient, cooperativeId: number,
     const p = payments.rows.find(p => p.grower_id === g.grower_id);
     const deliveries: OfficialReportDelivery[] = source.rows.filter(d => d.grower_id === g.grower_id).map(d => ({
       id: d.delivery_id, date: d.delivery_date, weightKg: num(d.gross_weight_kg), grade: d.grade,
+      deliveryValueIls: num(d.delivery_value_ils),
       graderName: d.grader_name, notes: d.notes, legible: d.legible, unshipped: d.unshipped,
       gradeCompletedAt: d.grade_completed_at?.toISOString() ?? null, gradeRecordedBy: d.grade_recorded_by ?? null,
     }));

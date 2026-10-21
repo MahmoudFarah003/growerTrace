@@ -10,6 +10,7 @@ import type { TraceCommandPayload } from './traceCommandPayload';
 
 export interface TraceCommand {
   action: TraceCommandAction;
+  /** For setDeliveryValue: {deliveryId: string, deliveryValueIls: number|null, expectedValue: number|null, reason: nonempty string}. Only the manual value changes; expectedValue must match the current null-normalized value. */
   payload: TraceCommandPayload;
   requestId: string;
   version: number;

@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * For setDeliveryValue: {deliveryId: string, deliveryValueIls: number|null, expectedValue: number|null, reason: nonempty string}. Only the manual value changes; expectedValue must match the current null-normalized value.
+ */
 export type TraceCommandPayload = { [key: string]: unknown };

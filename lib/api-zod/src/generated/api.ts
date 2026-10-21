@@ -118,6 +118,12 @@ export const GetOfficialPaymentsReportQueryParams = zod.object({
   "season": zod.coerce.string().optional()
 })
 
+export const getOfficialPaymentsReportResponseGrowersItemDeliveriesItemDeliveryValueIlsMin = 0;
+export const getOfficialPaymentsReportResponseGrowersItemDeliveriesItemDeliveryValueIlsMax = 9999999999.99;
+export const getOfficialPaymentsReportResponseGrowersItemDeliveriesItemDeliveryValueIlsMultipleOf = 0.01;
+
+
+
 export const GetOfficialPaymentsReportResponse = zod.object({
   "season": zod.string(),
   "seasons": zod.array(zod.string()),
@@ -150,6 +156,7 @@ export const GetOfficialPaymentsReportResponse = zod.object({
   "id": zod.number().int(),
   "date": zod.string().nullable(),
   "weightKg": zod.number().nullable(),
+  "deliveryValueIls": zod.number().min(getOfficialPaymentsReportResponseGrowersItemDeliveriesItemDeliveryValueIlsMin).max(getOfficialPaymentsReportResponseGrowersItemDeliveriesItemDeliveryValueIlsMax).multipleOf(getOfficialPaymentsReportResponseGrowersItemDeliveriesItemDeliveryValueIlsMultipleOf).nullish().describe('Optional manually recorded delivery value in ILS; independent of official seasonal payments.'),
   "grade": zod.string().nullable(),
   "graderName": zod.string().nullable(),
   "notes": zod.string().nullable(),
@@ -438,6 +445,12 @@ export const GetAccountAuditResponse = zod.object({
 })
 
 
+export const getTraceStateResponseDeliveriesItemDeliveryValueIlsMin = 0;
+export const getTraceStateResponseDeliveriesItemDeliveryValueIlsMax = 9999999999.99;
+export const getTraceStateResponseDeliveriesItemDeliveryValueIlsMultipleOf = 0.01;
+
+
+
 export const GetTraceStateResponse = zod.object({
   "version": zod.number().int(),
   "currentUser": zod.object({
@@ -470,6 +483,7 @@ export const GetTraceStateResponse = zod.object({
   "growerId": zod.string(),
   "crop": zod.string(),
   "weight": zod.number(),
+  "deliveryValueIls": zod.number().min(getTraceStateResponseDeliveriesItemDeliveryValueIlsMin).max(getTraceStateResponseDeliveriesItemDeliveryValueIlsMax).multipleOf(getTraceStateResponseDeliveriesItemDeliveryValueIlsMultipleOf).nullish().describe('Optional manually recorded delivery value in ILS; independent of official seasonal payments.'),
   "date": zod.string(),
   "createdBy": zod.string(),
   "createdAt": zod.string(),
@@ -568,11 +582,17 @@ export const GetTraceStateResponse = zod.object({
 
 
 export const ExecuteTraceCommandBody = zod.object({
-  "action": zod.enum(['addGrower', 'editGrower', 'addBuyer', 'addDelivery', 'editDelivery', 'evaluate', 'approveDelivery', 'addPrice', 'addPayment', 'createShipment', 'updateShipment', 'setStaff']),
-  "payload": zod.record(zod.string(), zod.unknown()),
+  "action": zod.enum(['addGrower', 'editGrower', 'addBuyer', 'addDelivery', 'editDelivery', 'setDeliveryValue', 'evaluate', 'approveDelivery', 'addPrice', 'addPayment', 'createShipment', 'updateShipment', 'setStaff']),
+  "payload": zod.record(zod.string(), zod.unknown()).describe('For setDeliveryValue: {deliveryId: string, deliveryValueIls: number|null, expectedValue: number|null, reason: nonempty string}. Only the manual value changes; expectedValue must match the current null-normalized value.'),
   "requestId": zod.string(),
   "version": zod.number().int()
 })
+
+export const executeTraceCommandResponseDeliveriesItemDeliveryValueIlsMin = 0;
+export const executeTraceCommandResponseDeliveriesItemDeliveryValueIlsMax = 9999999999.99;
+export const executeTraceCommandResponseDeliveriesItemDeliveryValueIlsMultipleOf = 0.01;
+
+
 
 export const ExecuteTraceCommandResponse = zod.object({
   "version": zod.number().int(),
@@ -606,6 +626,7 @@ export const ExecuteTraceCommandResponse = zod.object({
   "growerId": zod.string(),
   "crop": zod.string(),
   "weight": zod.number(),
+  "deliveryValueIls": zod.number().min(executeTraceCommandResponseDeliveriesItemDeliveryValueIlsMin).max(executeTraceCommandResponseDeliveriesItemDeliveryValueIlsMax).multipleOf(executeTraceCommandResponseDeliveriesItemDeliveryValueIlsMultipleOf).nullish().describe('Optional manually recorded delivery value in ILS; independent of official seasonal payments.'),
   "date": zod.string(),
   "createdBy": zod.string(),
   "createdAt": zod.string(),

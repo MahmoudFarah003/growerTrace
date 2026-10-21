@@ -171,6 +171,13 @@ export interface OfficialReportDelivery {
   date: string | null;
   /** @nullable */
   weightKg: number | null;
+  /**
+     * Optional manually recorded delivery value in ILS; independent of official seasonal payments.
+     * @minimum 0
+     * @maximum 9999999999.99
+     * @nullable
+     */
+  deliveryValueIls?: number | null;
   /** @nullable */
   grade: string | null;
   /** @nullable */
@@ -459,6 +466,7 @@ export const TraceCommandAction = {
   addBuyer: 'addBuyer',
   addDelivery: 'addDelivery',
   editDelivery: 'editDelivery',
+  setDeliveryValue: 'setDeliveryValue',
   evaluate: 'evaluate',
   approveDelivery: 'approveDelivery',
   addPrice: 'addPrice',
@@ -468,10 +476,14 @@ export const TraceCommandAction = {
   setStaff: 'setStaff',
 } as const;
 
+/**
+ * For setDeliveryValue: {deliveryId: string, deliveryValueIls: number|null, expectedValue: number|null, reason: nonempty string}. Only the manual value changes; expectedValue must match the current null-normalized value.
+ */
 export type TraceCommandPayload = { [key: string]: unknown };
 
 export interface TraceCommand {
   action: TraceCommandAction;
+  /** For setDeliveryValue: {deliveryId: string, deliveryValueIls: number|null, expectedValue: number|null, reason: nonempty string}. Only the manual value changes; expectedValue must match the current null-normalized value. */
   payload: TraceCommandPayload;
   requestId: string;
   version: number;
@@ -539,6 +551,13 @@ export interface Delivery {
   growerId: string;
   crop: string;
   weight: number;
+  /**
+     * Optional manually recorded delivery value in ILS; independent of official seasonal payments.
+     * @minimum 0
+     * @maximum 9999999999.99
+     * @nullable
+     */
+  deliveryValueIls?: number | null;
   date: string;
   createdBy: string;
   createdAt: string;

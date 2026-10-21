@@ -14,6 +14,13 @@ export interface Delivery {
   growerId: string;
   crop: string;
   weight: number;
+  /**
+     * Optional manually recorded delivery value in ILS; independent of official seasonal payments.
+     * @minimum 0
+     * @maximum 9999999999.99
+     * @nullable
+     */
+  deliveryValueIls?: number | null;
   date: string;
   createdBy: string;
   createdAt: string;

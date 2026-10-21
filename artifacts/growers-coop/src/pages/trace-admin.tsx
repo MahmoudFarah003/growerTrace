@@ -255,6 +255,7 @@ export function Staff() {
 
 /* ---------- audit ---------- */
 const accountAction: Record<string, string> = {
+  setDeliveryValue: "تسجيل أو تعديل قيمة التسليم",
   completeDeliveryGrade: "استكمال درجة الجودة",
   "employee.create": "إنشاء موظف", "employee.update": "تعديل موظف", "employee.reset": "إعادة تعيين كلمة المرور", "employee.disable": "تعطيل حساب", "employee.enable": "تفعيل حساب",
   "cooperative.update": "تعديل ملف التعاونية", "auth.login": "تسجيل دخول", "auth.logout": "تسجيل خروج", "auth.password": "تعيين كلمة مرور", "account.request": "طلب إنشاء حساب",
@@ -264,6 +265,7 @@ const show = (v: unknown) => v == null ? "—" : Array.isArray(v) ? v.join("، "
 function Diff({ e }: { e: AccountAuditEvent }) {
   const keys = Array.from(new Set([...Object.keys(e.before ?? {}), ...Object.keys(e.after ?? {})]));
   const gradeKeys = new Set(["grade","recordedGrade","legacyGrade"]);
+  const fieldLabels: Record<string, string> = { deliveryValueIls: "قيمة التسليم (شيكل)", reason: "سبب التعديل" };
   if (!keys.length) return null;
   return (
     <div className="mt-2 overflow-x-auto rounded-md border text-xs">
@@ -272,7 +274,7 @@ function Diff({ e }: { e: AccountAuditEvent }) {
         <tbody>{keys.map((k) => {
           const b = show(e.before?.[k]), a = show(e.after?.[k]);
           const isGrade = gradeKeys.has(k);
-          return <tr key={k} className="border-t"><td className="px-2 py-1" dir={isGrade ? "rtl" : "ltr"}>{isGrade ? "درجة الجودة" : k}</td><td className={cn("px-2 py-1", b !== a && "text-destructive line-through decoration-destructive/40")}>{isGrade ? <GradeDisplay grade={typeof e.before?.[k] === "string" ? String(e.before[k]) : null} /> : b}</td><td className={cn("px-2 py-1", b !== a && "font-medium text-[hsl(78_35%_30%)]")}>{isGrade ? <GradeDisplay grade={typeof e.after?.[k] === "string" ? String(e.after[k]) : null} /> : a}</td></tr>;
+          return <tr key={k} className="border-t"><td className="px-2 py-1" dir={isGrade || fieldLabels[k] ? "rtl" : "ltr"}>{isGrade ? "درجة الجودة" : fieldLabels[k] ?? k}</td><td className={cn("px-2 py-1", b !== a && "text-destructive line-through decoration-destructive/40")}>{isGrade ? <GradeDisplay grade={typeof e.before?.[k] === "string" ? String(e.before[k]) : null} /> : b}</td><td className={cn("px-2 py-1", b !== a && "font-medium text-[hsl(78_35%_30%)]")}>{isGrade ? <GradeDisplay grade={typeof e.after?.[k] === "string" ? String(e.after[k]) : null} /> : a}</td></tr>;
         })}</tbody></table>
     </div>
   );

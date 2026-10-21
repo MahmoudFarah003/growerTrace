@@ -581,6 +581,12 @@ components:
         id: {type: integer}
         date: {type: [string, "null"]}
         weightKg: {type: [number, "null"]}
+        deliveryValueIls:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 9999999999.99
+          multipleOf: 0.01
+          description: Optional manually recorded delivery value in ILS; independent of official seasonal payments.
         grade: {type: [string, "null"]}
         graderName: {type: [string, "null"]}
         notes: {type: [string, "null"]}
@@ -828,10 +834,11 @@ components:
       properties:
         action:
           type: string
-          enum: [addGrower, editGrower, addBuyer, addDelivery, editDelivery, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
+          enum: [addGrower, editGrower, addBuyer, addDelivery, editDelivery, setDeliveryValue, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
         payload:
           type: object
           additionalProperties: true
+          description: "For setDeliveryValue: {deliveryId: string, deliveryValueIls: number|null, expectedValue: number|null, reason: nonempty string}. Only the manual value changes; expectedValue must match the current null-normalized value."
         requestId: {type: string}
         version: {type: integer}
     TraceState:
@@ -896,6 +903,12 @@ components:
         growerId: {type: string}
         crop: {type: string}
         weight: {type: number}
+        deliveryValueIls:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 9999999999.99
+          multipleOf: 0.01
+          description: Optional manually recorded delivery value in ILS; independent of official seasonal payments.
         date: {type: string}
         createdBy: {type: string}
         createdAt: {type: string}

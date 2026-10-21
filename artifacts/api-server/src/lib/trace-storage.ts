@@ -37,13 +37,14 @@ export async function readRelationalState(client: Client, metadata: Partial<Ledg
     contractStatus: r.contract_status ?? "", requiresCertification: r.requires_certification ?? false,
     contactEmail: r.contact_email ?? "", notes: r.notes ?? "",
   }));
-  const deliveries = await client.query("SELECT delivery_id,grower_id,delivery_date::text,gross_weight_kg,grade,grader_name,legible,notes,workflow FROM deliveries WHERE cooperative_id=$1 ORDER BY delivery_id", [cooperativeId]);
+  const deliveries = await client.query("SELECT delivery_id,grower_id,delivery_date::text,gross_weight_kg,delivery_value_ils,grade,grader_name,legible,notes,workflow FROM deliveries WHERE cooperative_id=$1 ORDER BY delivery_id", [cooperativeId]);
   s.deliveries = deliveries.rows.map(r => {
     const w = r.workflow;
     return {
       number: `LEGACY-D-${r.delivery_id}`, crop: "", createdBy: "", createdAt: "", status: "received", evaluations: [],
       ...(w ?? {}), id: String(r.delivery_id), growerId: String(r.grower_id),
       date: r.delivery_date ?? "", weight: r.gross_weight_kg == null ? 0 : Number(r.gross_weight_kg),
+      deliveryValueIls: r.delivery_value_ils == null ? null : Number(r.delivery_value_ils),
       legacy: !w,
       ...(r.grade == null ? {} : { legacyGrade: r.grade }),
       ...(r.grader_name == null ? {} : { legacyGrader: r.grader_name }),
@@ -138,17 +139,24 @@ export async function persistRelationalState(client: Client, before: Ledger, s: 
     await client.query("INSERT INTO buyer_crm(buyer_id,buyer_name,country,contract_status,requires_certification,contact_email,notes,cooperative_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
       [b.id,b.name,b.country,b.contractStatus,b.requiresCertification,b.contactEmail,b.notes,cooperativeId]);
   }
-  const deliverySource = ["id","growerId","weight","date","legacy","legacyGrade","legacyGrader","legacyNotes","legible"];
+  const deliverySource = ["id","growerId","weight","date","legacy","legacyGrade","legacyGrader","legacyNotes","legible","deliveryValueIls"];
   for (const d of s.deliveries) {
     const old = before.deliveries.find(old => old.id === d.id);
     if (!old) {
-      await client.query("INSERT INTO deliveries(delivery_id,grower_id,delivery_date,gross_weight_kg,workflow,cooperative_id,grade,grader_name,notes) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)",
-        [d.id,d.growerId,d.date,d.weight,extension(d,deliverySource),cooperativeId,d.recordedGrade ?? null,d.graderName ?? null,d.notes ?? null]);
+      await client.query("INSERT INTO deliveries(delivery_id,grower_id,delivery_date,gross_weight_kg,workflow,cooperative_id,grade,grader_name,notes,delivery_value_ils) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10)",
+        [d.id,d.growerId,d.date,d.weight,extension(d,deliverySource),cooperativeId,d.recordedGrade ?? null,d.graderName ?? null,d.notes ?? null,d.deliveryValueIls ?? null]);
     } else if (JSON.stringify(old) !== JSON.stringify(d)) {
+      // A manual-value-only correction must never rewrite historical source or
+      // workflow data, even for operational rows with later quality decisions.
+      if (extension(old,["deliveryValueIls"]) === extension(d,["deliveryValueIls"])) {
+        await client.query("UPDATE deliveries SET delivery_value_ils=$2 WHERE delivery_id=$1 AND cooperative_id=$3",
+          [d.id,d.deliveryValueIls ?? null,cooperativeId]);
+        continue;
+      }
       if (old.legacy) throw new DomainError("لا يجوز الكتابة فوق مصدر تاريخي");
       const evaluation = d.evaluations.at(-1);
-      await client.query("UPDATE deliveries SET workflow=$2::jsonb,grade=$3,grader_name=$4,grower_id=$5,delivery_date=$6,gross_weight_kg=$7,notes=$9 WHERE delivery_id=$1 AND cooperative_id=$8",
-        [d.id,extension(d,deliverySource),evaluation?.grade ?? d.recordedGrade ?? d.legacyGrade ?? null,evaluation?.actor ?? d.graderName ?? d.legacyGrader ?? null,d.growerId,d.date,d.weight,cooperativeId,d.notes ?? d.legacyNotes ?? null]);
+      await client.query("UPDATE deliveries SET workflow=$2::jsonb,grade=$3,grader_name=$4,grower_id=$5,delivery_date=$6,gross_weight_kg=$7,notes=$9,delivery_value_ils=$10 WHERE delivery_id=$1 AND cooperative_id=$8",
+        [d.id,extension(d,deliverySource),evaluation?.grade ?? d.recordedGrade ?? d.legacyGrade ?? null,evaluation?.actor ?? d.graderName ?? d.legacyGrader ?? null,d.growerId,d.date,d.weight,cooperativeId,d.notes ?? d.legacyNotes ?? null,d.deliveryValueIls ?? null]);
     }
   }
   for (const p of s.payments.filter(p => !before.payments.some(old => old.id === p.id))) {

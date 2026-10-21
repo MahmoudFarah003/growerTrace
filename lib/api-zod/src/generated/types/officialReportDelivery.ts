@@ -12,6 +12,13 @@ export interface OfficialReportDelivery {
   date: string | null;
   /** @nullable */
   weightKg: number | null;
+  /**
+     * Optional manually recorded delivery value in ILS; independent of official seasonal payments.
+     * @minimum 0
+     * @maximum 9999999999.99
+     * @nullable
+     */
+  deliveryValueIls?: number | null;
   /** @nullable */
   grade: string | null;
   /** @nullable */

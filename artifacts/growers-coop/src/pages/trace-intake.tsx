@@ -3,6 +3,8 @@ import { Link, useParams } from "wouter";
 import { ArrowRight, Check, Printer, Search, Send, Pencil, AlertTriangle, Plus, X } from "lucide-react";
 import { useTrace, can, kg, dt, isLegacy, known, UNKNOWN, actionLabel, type XDelivery, type XState } from "@/lib/trace";
 import { PageHead, Panel, Empty, Btn, Historical, Status, Unknown, inputCls, GradeDisplay, GradeHelper, GRADE_HELPER, gradeText } from "@/components/trace-ui";
+import { DeliveryValueEditor } from "@/components/delivery-value";
+import { DELIVERY_VALUE_NOTE, deliveryValueText, normalizeDeliveryValue, parseDeliveryValue } from "@/lib/delivery-value";
 
 const q = (d: XDelivery) => d;
 
@@ -66,12 +68,12 @@ function GrowerPicker({ value, onChange, error }: { value: string; onChange: (id
 }
 
 /* ---------- quick form (create + edit) ---------- */
-type Form = { growerId: string; weight: string; grade: string; grader: string; at: string; notes: string; crop: string; reason: string };
-const blank = (): Form => ({ growerId: "", weight: "", grade: "", grader: "", at: localNow(), notes: "", crop: "", reason: "" });
+type Form = { growerId: string; weight: string; grade: string; grader: string; at: string; notes: string; crop: string; reason: string; deliveryValue: string };
+const blank = (): Form => ({ growerId: "", weight: "", grade: "", grader: "", at: localNow(), notes: "", crop: "", reason: "", deliveryValue: "" });
 
 function QuickForm({ edit, onSaved, onCancel }: { edit?: XDelivery; onSaved: (d: XDelivery) => void; onCancel?: () => void }) {
   const { state: s, run, pending } = useTrace();
-  const init = (): Form => edit ? { growerId: edit.growerId, weight: String(edit.weight), grade: q(edit).recordedGrade ?? "", grader: q(edit).graderName ?? "", at: isoToLocal(q(edit).receivedAt ?? ""), notes: q(edit).notes ?? "", crop: edit.crop ?? "", reason: "" } : blank();
+  const init = (): Form => edit ? { growerId: edit.growerId, weight: String(edit.weight), grade: q(edit).recordedGrade ?? "", grader: q(edit).graderName ?? "", at: isoToLocal(q(edit).receivedAt ?? ""), notes: q(edit).notes ?? "", crop: edit.crop ?? "", reason: "", deliveryValue: edit.deliveryValueIls == null ? "" : String(edit.deliveryValueIls) } : blank();
   const [f, setF] = useState<Form>(init);
   const [err, setErr] = useState<Record<string, string>>({});
   const [ack, setAck] = useState(false);
@@ -96,12 +98,14 @@ function QuickForm({ edit, onSaved, onCancel }: { edit?: XDelivery; onSaved: (d:
     if (!f.at || isNaN(+at)) er.at = "وقت غير صالح";
     if (edit && !f.reason.trim()) er.reason = "سبب التصحيح مطلوب";
     if (f.notes.length > 500) er.notes = "الملاحظات 500 حرف كحد أقصى";
+    const manualValue = parseDeliveryValue(f.deliveryValue);
+    if (!manualValue.valid) er.deliveryValue = manualValue.error;
     if (+at > Date.now() + 5 * 60000) er.at = "لا يمكن أن يكون الوقت في المستقبل";
     if (outlier && !ack) er.ack = "أكّد الوزن غير المعتاد أولاً";
-    setErr(er); if (Object.keys(er).length) return;
+    setErr(er); if (Object.keys(er).length || !manualValue.valid) return;
     busy.current = true;
     try {
-      const payload = { growerId: f.growerId, weight: w, date: f.at.slice(0, 10), crop: f.crop.trim(), recordedGrade: f.grade, graderName: f.grader, receivedAt: at.toISOString(), notes: f.notes.trim() };
+      const payload = { growerId: f.growerId, weight: w, date: f.at.slice(0, 10), crop: f.crop.trim(), recordedGrade: f.grade, graderName: f.grader, receivedAt: at.toISOString(), notes: f.notes.trim(), deliveryValueIls: manualValue.value };
       if (edit) {
         const up = await run("editDelivery", { ...payload, deliveryId: edit.id, reason: f.reason.trim() });
         if (up) onSaved(up.deliveries.find((d) => d.id === edit.id) ?? edit);
@@ -160,6 +164,14 @@ function QuickForm({ edit, onSaved, onCancel }: { edit?: XDelivery; onSaved: (d:
         <label htmlFor="q-crop" className={label}>اسم المحصول <span className="font-normal text-muted-foreground">(اختياري)</span></label>
         <input id="q-crop" value={f.crop} onChange={(e) => set({ crop: e.target.value })} className={inputCls + " h-12"} data-testid="input-quick-crop" />
       </div>
+      <div>
+        <label htmlFor="q-value" className={label}>قيمة هذا التسليم (شيكل) <span className="font-normal text-muted-foreground">(اختياري)</span></label>
+        <input id="q-value" inputMode="decimal" dir="ltr" maxLength={24} value={f.deliveryValue}
+          onChange={e => set({ deliveryValue: normalizeDeliveryValue(e.target.value) })}
+          aria-describedby="q-value-hint" className={inputCls + " h-14 text-xl"} data-testid="input-quick-value" />
+        <p id="q-value-hint" className="mt-1 text-sm text-muted-foreground">{DELIVERY_VALUE_NOTE} اتركها فارغة إن لم تكن معروفة.</p>
+        {err.deliveryValue && <p className="mt-1 text-sm text-destructive" role="alert">{err.deliveryValue}</p>}
+      </div>
       {edit && <div><label htmlFor="q-reason" className={label}>سبب التصحيح <span className="font-normal text-destructive">(مطلوب)</span></label>
         <p className="mb-2 text-sm text-muted-foreground">يُحفظ السبب في سجل التدقيق مع القيم السابقة والجديدة.</p>
         <textarea id="q-reason" rows={2} required maxLength={500} value={f.reason} onChange={(e) => set({ reason: e.target.value })} className={inputCls + " h-auto py-2"} data-testid="input-quick-reason" />
@@ -193,6 +205,8 @@ export function QuickDeliveries() {
                 <h2 className="mt-3 font-display text-2xl font-bold">تم الحفظ</h2>
                 <p className="mt-1 text-lg"><span className="num font-bold">{saved.number}</span> · {gname(saved.growerId)} · <span className="num">{kg(saved.weight)}</span></p>
                 <p className="mt-2 text-xl font-bold">درجة الجودة: <GradeDisplay grade={saved.recordedGrade} /></p><GradeHelper />
+                <p className="mt-3 text-lg">قيمة هذا التسليم: <span className="num">{deliveryValueText(saved.deliveryValueIls)}</span></p>
+                <p className="text-xs text-muted-foreground">{DELIVERY_VALUE_NOTE}</p>
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   <button onClick={() => { setSaved(null); setFormKey((k) => k + 1); }} className="h-16 rounded-xl bg-primary font-display text-xl font-bold text-primary-foreground" data-testid="button-new-delivery"><Plus className="mr-1 inline size-5" />تسليم جديد</button>
                   <Link href={`/deliveries/${saved.id}/receipt`} className="grid h-16 place-items-center rounded-xl border-2 border-primary font-display text-xl font-bold text-primary" data-testid="link-saved-receipt">الإيصال</Link>
@@ -225,8 +239,8 @@ export function DeliveryReceipt() {
   const grader = x.graderName || x.legacyGrader || "";
   const when = x.receivedAt ? fmtLocal(x.receivedAt) : known(d.date);
   const editable = isQuickEditable(s, d) && can(s.currentUser, "deliveries.edit");
-  const audit = can(s.currentUser, "admin") ? (s.audit ?? []).filter((a) => a.entityId === d.id && ["addDelivery", "editDelivery", "evaluate", "approveDelivery"].includes(a.action)) : [];
-  const text = [`إيصال توريد ${d.number}`, `المزارع: ${grower?.name ?? UNKNOWN}`, `التاريخ: ${when}`, `الوزن: ${d.weight != null ? kg(d.weight) : UNKNOWN}`, `درجة الجودة: ${gradeText(grade)} (${GRADE_HELPER})`].join("\n");
+  const audit = can(s.currentUser, "admin") ? (s.audit ?? []).filter((a) => a.entityId === d.id && ["addDelivery", "editDelivery", "setDeliveryValue", "evaluate", "approveDelivery"].includes(a.action)) : [];
+  const text = [`إيصال توريد ${d.number}`, `المزارع: ${grower?.name ?? UNKNOWN}`, `التاريخ: ${when}`, `الوزن: ${d.weight != null ? kg(d.weight) : UNKNOWN}`, `درجة الجودة: ${gradeText(grade)} (${GRADE_HELPER})`, `قيمة هذا التسليم: ${deliveryValueText(d.deliveryValueIls)}`, DELIVERY_VALUE_NOTE].join("\n");
   const row = (k: string, v: ReactNode) => <div className="flex items-baseline justify-between gap-4 border-b border-dashed py-3"><dt className="text-muted-foreground">{k}</dt><dd className="text-left text-lg font-bold">{v}</dd></div>;
   return (
     <div className="mx-auto max-w-xl">
@@ -247,8 +261,10 @@ export function DeliveryReceipt() {
             {row("درجة الجودة", <><GradeDisplay grade={grade} /><GradeHelper /></>)}
             {grader && row("المقيّم", grader)}
             {d.crop && row("المحصول", d.crop)}
+            {row("قيمة هذا التسليم (شيكل)", <DeliveryValueEditor deliveryId={d.id} value={d.deliveryValueIls} />)}
             {x.notes && row("ملاحظات", <span className="font-normal">{x.notes}</span>)}
           </dl>
+          <p className="mt-2 text-xs text-muted-foreground">{DELIVERY_VALUE_NOTE}</p>
         </article>
         <div className="no-print mt-4 grid gap-3 sm:grid-cols-2">
           <button onClick={() => window.print()} className="flex h-14 items-center justify-center gap-2 rounded-xl bg-primary text-lg font-bold text-primary-foreground" data-testid="button-print"><Printer className="size-5" />طباعة</button>
