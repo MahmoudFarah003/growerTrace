@@ -28,8 +28,9 @@ Internal Arabic RTL crop lifecycle application: intake, human assessment, approv
 
 ## Architecture decisions
 
-- A transaction-locked PostgreSQL ledger was chosen for the initial single-cooperative version so balances, audit, deduplication, and quantity allocation commit atomically. This serializes writes; normalize/partition before high-volume multi-cooperative use.
-- Existing database tables and old browser demo records were deliberately not imported: their approval, evaluation and price provenance is unverified. Never run unfiltered schema pushes that could drop them.
+- The existing six cooperative tables are the authoritative business data source, by the user's explicit request. The JSON ledger now holds only staff, approved price rules, audit, version and idempotency metadata. Commands atomically write relational rows and metadata.
+- Historical rows are preserved and visible read-only. Missing crop, evaluation timestamp, approval, price, and per-delivery shipment weights must not be invented. Historical payments are displayed separately, not deducted from new obligations until explicitly reconciled. Old browser demo data remains untouched and is not imported.
+- Application commands lock the ledger and business tables for consistent ID allocation and financial/quantity checks. This intentionally prioritizes correctness for a single cooperative over high-write-volume scalability.
 - Prices are explicitly adopted by the administrator, with no invented tariff. Current supported formula is accepted kilograms × approved price, rounded to two decimals. Existing approvals retain their price snapshot.
 - Approved records cannot currently be amended; evaluation revisions before approval retain history. Post-approval corrections need a controlled reversal workflow, not overwritten financial/source records.
 - First authenticated user initializes the cooperative as administrator; subsequent users await an admin-assigned role. Complete initial setup before sharing the published URL.
@@ -44,10 +45,11 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-- Database push is filtered to app-owned users, sessions and trace_ledgers tables to preserve legacy tables.
+- Database schema includes all six existing cooperative tables with their original fields and constraints. Only additive workflow metadata and shipment allocation columns were introduced. Never replace or truncate source tables.
 - Explicit JSX generic arguments break preview instrumentation; prefer inferred JSX types.
 - Auth uses Replit OIDC and server-owned identity. Pending users cannot access operational records.
 - Domain regression: bundle `src/lib/trace-domain.test.ts` with esbuild and run with `node --test`.
+- Relational regression: `src/lib/trace-storage.test.ts` uses an explicit transaction and rollback, verifies source snapshots and the linked write lifecycle. Its original-data counts describe the initial fixture and must be updated if legitimate business records are added.
 
 ## Pointers
 

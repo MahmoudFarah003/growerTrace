@@ -11,4 +11,5 @@ export interface Grower {
   name: string;
   village: string;
   phone: string;
+  hectares?: number;
 }

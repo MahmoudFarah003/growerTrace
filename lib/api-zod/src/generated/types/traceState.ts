@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Audit } from './audit';
+import type { Buyer } from './buyer';
 import type { Delivery } from './delivery';
 import type { Grower } from './grower';
 import type { Payment } from './payment';
@@ -17,6 +18,7 @@ export interface TraceState {
   version: number;
   currentUser: Staff;
   growers: Grower[];
+  buyers: Buyer[];
   deliveries: Delivery[];
   prices: Price[];
   payments: Payment[];

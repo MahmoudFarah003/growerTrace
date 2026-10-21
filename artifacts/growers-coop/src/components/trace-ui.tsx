@@ -76,3 +76,10 @@ export function Btn({ children, className, variant = "primary", ...p }: ButtonHT
 export function Skeleton() {
   return <div className="space-y-4" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />)}</div>;
 }
+
+export function Historical({ className }: { className?: string }) {
+  return <span className={cn("inline-flex items-center rounded-full border border-dashed border-[hsl(30_50%_45%)] bg-[hsl(36_60%_94%)] px-2 py-0.5 text-[11px] font-medium text-[hsl(30_60%_30%)]", className)} data-testid="tag-historical">سجل تاريخي</span>;
+}
+export function Unknown() {
+  return <span className="text-xs italic text-muted-foreground">غير معروف</span>;
+}

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
-import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck } from "lucide-react";
-import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, lastGrade, allocated, round2 } from "@/lib/trace";
-import { PageHead, Panel, Field, Empty, Table, Btn, Status, inputCls } from "@/components/trace-ui";
+import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck, Archive } from "lucide-react";
+import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, hasAccepted, lastGrade, allocated, round2, isLegacy, known, UNKNOWN } from "@/lib/trace";
+import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls } from "@/components/trace-ui";
 
 export function Deliveries() {
   const { state: s, run, pending } = useTrace();
@@ -10,7 +10,7 @@ export function Deliveries() {
   const [err, setErr] = useState({} as Record<string, string>);
   const [filter, setFilter] = useState("all");
   const allowed = can(s.currentUser.role, "receive");
-  const crops = Array.from(new Set([...s.deliveries.map((d) => d.crop), ...s.prices.map((p) => p.crop)]));
+  const crops = Array.from(new Set([...s.deliveries.map((d) => d.crop).filter(Boolean), ...s.prices.map((p) => p.crop)]));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -18,12 +18,12 @@ export function Deliveries() {
     const w = Number(f.weight);
     if (!f.growerId) er.growerId = "اختر المزارع";
     if (!f.crop.trim()) er.crop = "المحصول مطلوب";
-    if (!(w > 0) || !decimals(f.weight, 3)) er.weight = "وزن موجب بثلاث خانات عشرية كحد أقصى";
+    if (!(w > 0) || !decimals(f.weight, 2)) er.weight = "وزن موجب بخانتين عشريتين كحد أقصى";
     if (!isDate(f.date)) er.date = "تاريخ بصيغة YYYY-MM-DD";
     setErr(er); if (Object.keys(er).length) return;
     if (await run("addDelivery", { growerId: f.growerId, crop: f.crop.trim(), weight: w, date: f.date })) setF({ ...f, weight: "" });
   }
-  const list = [...s.deliveries].reverse().filter((d) => filter === "all" || d.status === filter);
+  const list = [...s.deliveries].reverse().filter((d) => filter === "all" || (filter === "legacy" ? isLegacy(d) : !isLegacy(d) && d.status === filter));
 
   return (
     <div>
@@ -46,15 +46,15 @@ export function Deliveries() {
         )}
         <Panel title={`السجل (${s.deliveries.length})`} className={allowed ? "lg:col-span-2" : "lg:col-span-3"}
           aside={<select aria-label="تصفية الحالة" className={inputCls + " h-9 w-36"} value={filter} onChange={(e) => setFilter(e.target.value)} data-testid="select-filter-status">
-            <option value="all">كل الحالات</option><option value="received">مُستلمة</option><option value="evaluated">مُقيّمة</option><option value="approved">معتمدة</option></select>}>
+            <option value="all">كل الحالات</option><option value="received">مُستلمة</option><option value="evaluated">مُقيّمة</option><option value="approved">معتمدة</option><option value="legacy">تاريخية</option></select>}>
           {s.deliveries.length === 0 ? <Empty title="لا توريدات بعد" body="أول توريد يُسجّل هنا ثم يُحال للمقيّم." /> :
             <Table head={["الرقم", "المزارع", "المحصول", "القائم", "المقبول", "الحالة", ""]}>
               {list.map((d) => (
                 <tr key={d.id} data-testid={`row-delivery-${d.id}`}>
-                  <td className="num px-3 py-2.5 font-medium">{d.number}<div className="text-xs text-muted-foreground">{d.date}</div></td>
-                  <td className="px-3">{s.growers.find((g) => g.id === d.growerId)?.name}</td><td className="px-3">{d.crop}{lastGrade(d) && <span className="text-muted-foreground"> · {lastGrade(d)}</span>}</td>
-                  <td className="num px-3">{kg(d.weight)}</td><td className="num px-3">{d.evaluations.length ? kg(accepted(d)) : "—"}</td>
-                  <td className="px-3"><Status s={d.status} /></td>
+                  <td className="num px-3 py-2.5 font-medium">{d.number}<div className="text-xs text-muted-foreground">{known(d.date)}</div></td>
+                  <td className="px-3">{s.growers.find((g) => g.id === d.growerId)?.name ?? "—"}</td><td className="px-3">{known(d.crop)}{lastGrade(d) && <span className="text-muted-foreground"> · {lastGrade(d)}{isLegacy(d) ? " (أصلية)" : ""}</span>}</td>
+                  <td className="num px-3">{d.weight != null ? kg(d.weight) : <Unknown />}</td><td className="num px-3">{isLegacy(d) ? <Unknown /> : hasAccepted(d) ? kg(accepted(d)) : "—"}</td>
+                  <td className="px-3">{isLegacy(d) ? <Historical /> : <Status s={d.status} />}</td>
                   <td className="px-3"><Link href={`/deliveries/${d.id}`} className="text-primary hover:underline" data-testid={`link-delivery-${d.id}`}>التفاصيل</Link></td>
                 </tr>))}
             </Table>}
@@ -74,11 +74,13 @@ export function DeliveryDetail() {
   const [confirm, setConfirm] = useState(false);
   if (!d) return <Empty title="التوريد غير موجود" body="ربما الرابط غير صحيح." href="/deliveries" cta="عودة للتوريدات" />;
   const grower = s.growers.find((g) => g.id === d.growerId);
+  const legacy = isLegacy(d);
   const grade = lastGrade(d);
-  const prices = s.prices.filter((p) => p.crop === d.crop && p.grade === grade && p.effectiveFrom <= d.date);
+  const prices = legacy ? [] : s.prices.filter((p) => p.crop === d.crop && p.grade === grade && p.effectiveFrom <= d.date);
   const chosen = prices.find((p) => p.id === priceId);
   const ships = s.shipments.filter((sh) => sh.lines.some((l) => l.deliveryId === d.id));
-  const payments = s.payments.filter((p) => p.growerId === d.growerId);
+  const payments = s.payments.filter((p) => p.growerId === d.growerId && !isLegacy(p));
+  const oldPayments = s.payments.filter((p) => p.growerId === d.growerId && isLegacy(p));
   const grades = Array.from(new Set(s.prices.filter((p) => p.crop === d.crop).map((p) => p.grade)));
   const isRevision = d.evaluations.length > 0;
 
@@ -86,7 +88,7 @@ export function DeliveryDetail() {
     e.preventDefault();
     const er: Record<string, string> = {}; const w = Number(ev.acceptedWeight);
     if (!ev.grade.trim()) er.grade = "الدرجة مطلوبة";
-    if (!(w >= 0) || ev.acceptedWeight === "" || !decimals(ev.acceptedWeight, 3) || w > d!.weight) er.acceptedWeight = `بين 0 و ${d!.weight} بثلاث خانات عشرية كحد أقصى`;
+    if (!(w > 0) || ev.acceptedWeight === "" || !decimals(ev.acceptedWeight, 3) || w > d!.weight) er.acceptedWeight = `وزن موجب حتى ${d!.weight} بثلاث خانات عشرية كحد أقصى`;
     if (isRevision && !ev.reason.trim()) er.reason = "سبب المراجعة مطلوب";
     setEvErr(er); if (Object.keys(er).length) return;
     if (await run("evaluate", { deliveryId: d!.id, grade: ev.grade.trim(), acceptedWeight: w, reason: ev.reason.trim() })) setEv({ grade: "", acceptedWeight: "", reason: "" });
@@ -98,16 +100,32 @@ export function DeliveryDetail() {
   return (
     <div>
       <Link href="/deliveries" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowRight className="size-4" />التوريدات</Link>
-      <PageHead kicker={`${grower?.name ?? ""} · ${grower?.village ?? ""}`} title={`توريد ${d.number}`} sub={`${d.crop} — استُلم ${d.date} بواسطة ${d.createdBy}`} action={<Status s={d.status} />} />
+      <PageHead kicker={`${grower?.name ?? ""} · ${grower?.village ?? ""}`} title={`توريد ${d.number}`} sub={legacy ? `${known(d.crop)} — سجل تاريخي من الجداول القديمة، للقراءة فقط.` : `${d.crop} — استُلم ${d.date} بواسطة ${d.createdBy}`} action={legacy ? <Historical /> : <Status s={d.status} />} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Panel title="الأوزان">
             <dl className="num grid grid-cols-3 gap-3 text-sm">
-              <div><dt className="text-xs text-muted-foreground">القائم</dt><dd className="font-display text-xl">{kg(d.weight)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">المقبول</dt><dd className="font-display text-xl">{d.evaluations.length ? kg(accepted(d)) : "—"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">مخصّص لشحنات</dt><dd className="font-display text-xl">{kg(allocated(s, d.id))}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">القائم</dt><dd className="font-display text-xl">{d.weight != null ? kg(d.weight) : <Unknown />}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">المقبول</dt><dd className="font-display text-xl">{legacy ? <Unknown /> : hasAccepted(d) ? kg(accepted(d)) : "—"}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">مخصّص لشحنات</dt><dd className="font-display text-xl">{ships.some((sh) => sh.lines.some((l) => l.deliveryId === d.id && l.allocationUnknown)) ? <Unknown /> : kg(allocated(s, d.id))}</dd></div>
             </dl>
+            {legacy && <p className="mt-3 text-xs text-muted-foreground">تاريخ الاستلام: {known(d.date)} · المحصول: {known(d.crop)} — الوزن المقبول لم يُسجّل في النظام القديم.</p>}
           </Panel>
+          {legacy && (
+            <Panel title="القرار الأصلي الموثّق">
+              <div className="rounded-lg border border-dashed border-[hsl(30_50%_45%)] bg-[hsl(36_60%_94%)] p-4 text-sm">
+                <div className="flex items-center gap-2 font-medium text-[hsl(30_60%_28%)]"><Archive className="size-4" />درجة سُجّلت في النظام القديم — ليست تقييماً جديداً</div>
+                <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <div><dt className="text-xs text-muted-foreground">الدرجة الأصلية</dt><dd className="font-display text-lg">{d.legacyGrade || <Unknown />}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">المقيّم الأصلي</dt><dd>{d.legacyGrader || <Unknown />}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">السجل الورقي مقروء</dt><dd>{d.legible === true ? "نعم" : d.legible === false ? "لا — قراءة غير مؤكدة" : <Unknown />}</dd></div>
+                </dl>
+                <div className="mt-3 text-xs"><span className="text-muted-foreground">ملاحظات أصلية: </span>{d.legacyNotes || "—"}</div>
+                <p className="mt-3 text-xs text-muted-foreground">وقت التقييم والوزن المقبول وحالة الاعتماد: {UNKNOWN}. لا يمكن تقييم أو اعتماد هذا السجل.</p>
+              </div>
+            </Panel>
+          )}
+          {!legacy && <>
           <Panel title="سجل التقييم">
             {d.evaluations.length === 0 ? <p className="text-sm text-muted-foreground">لم يُقيّم بعد.</p> :
               <ol className="relative space-y-4 border-r-2 border-primary/15 pr-4">{d.evaluations.map((x, i) => (
@@ -126,19 +144,25 @@ export function DeliveryDetail() {
               </div>
             ) : <p className="text-sm text-muted-foreground">لم يُعتمد بعد. الاعتماد يثبت السعر وينشئ مستحق المزارع ويقفل السجل.</p>}
           </Panel>
+          </>}
           <Panel title="الشحنات المرتبطة">
             {ships.length === 0 ? <p className="text-sm text-muted-foreground">لم يُخصّص لأي شحنة.</p> :
               <ul className="divide-y text-sm">{ships.map((sh) => (
-                <li key={sh.id} className="flex items-center justify-between py-2"><Link href={`/shipments/${sh.id}`} className="text-primary hover:underline">{sh.number} · {sh.buyer}</Link>
-                  <span className="num">{kg(sh.lines.filter((l) => l.deliveryId === d.id).reduce((a, l) => a + l.weight, 0))} <Status s={sh.status} /></span></li>))}</ul>}
+                <li key={sh.id} className="flex items-center justify-between py-2"><Link href={`/shipments/${sh.id}`} className="text-primary hover:underline">{sh.number} · {s.buyers?.find((b) => b.id === sh.buyerId)?.name || sh.buyer || UNKNOWN}</Link>
+                  <span className="num flex items-center gap-2">{sh.lines.some((l) => l.deliveryId === d.id && l.allocationUnknown) ? <Unknown /> : kg(sh.lines.filter((l) => l.deliveryId === d.id).reduce((a, l) => a + l.weight, 0))} {isLegacy(sh) ? <Historical /> : <Status s={sh.status} />}</span></li>))}</ul>}
           </Panel>
           <Panel title={`دفعات المزارع (${payments.length})`} aside={<Link href={`/payments?grower=${d.growerId}`} className="text-xs text-primary hover:underline">كشف الحساب</Link>}>
             {payments.length === 0 ? <p className="text-sm text-muted-foreground">لا دفعات مسجلة لهذا المزارع.</p> :
               <ul className="num divide-y text-sm">{payments.map((p) => <li key={p.id} className="flex justify-between py-2"><span>{p.date} · {p.method}</span><b>{money(p.amount, p.currency)}</b></li>)}</ul>}
+            {oldPayments.length > 0 && (
+              <div className="mt-4 border-t pt-3">
+                <div className="mb-2 flex items-center gap-2 text-xs font-medium"><Historical />مواسم سابقة — غير مُسوّاة مع المستحقات الحالية</div>
+                <ul className="num divide-y text-sm">{oldPayments.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{p.season || UNKNOWN} · {p.date || UNKNOWN}{p.disputeFlag ? <span className="text-destructive"> · متنازع</span> : null}</span><span>{p.recordedAmount != null ? money(p.recordedAmount, p.currency || "") : <Unknown />} <span className="text-xs text-muted-foreground">{p.paidConfirmed === true ? "مؤكد الدفع" : p.paidConfirmed === false ? "غير مدفوع/غير مؤكد" : ""}</span></span></li>)}</ul>
+              </div>)}
           </Panel>
         </div>
         <div className="space-y-6">
-          {d.status !== "approved" && can(s.currentUser.role, "evaluate") && (
+          {!legacy && d.status !== "approved" && can(s.currentUser.role, "evaluate") && (
             <Panel title={isRevision ? "مراجعة التقييم" : "تقييم التوريد"}>
               <form onSubmit={evaluate} className="space-y-3" noValidate>
                 <Field id="e-grade" label="الدرجة" error={evErr.grade} hint="نص حر — يجب أن يطابق درجة السعر المعتمد"><input id="e-grade" list="grades" className={inputCls} value={ev.grade} onChange={(e) => setEv({ ...ev, grade: e.target.value })} data-testid="input-eval-grade" /><datalist id="grades">{grades.map((g) => <option key={g} value={g} />)}</datalist></Field>
@@ -148,7 +172,7 @@ export function DeliveryDetail() {
               </form>
             </Panel>
           )}
-          {d.status === "evaluated" && can(s.currentUser.role, "evaluate") && (
+          {!legacy && d.status === "evaluated" && can(s.currentUser.role, "evaluate") && (
             <Panel title="اعتماد بسعر">
               {prices.length === 0 ? <Empty title="لا سعر مطابق" body={`يلزم سعر معتمد لـ ${d.crop} / ${grade} ساري من ${d.date} أو قبله.`} href="/pricing" cta="الأسعار" /> : (
                 <div className="space-y-3">

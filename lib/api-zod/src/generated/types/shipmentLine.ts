@@ -8,5 +8,8 @@
 
 export interface ShipmentLine {
   deliveryId: string;
+  /** Measured allocation in kg. When allocationUnknown is true this is a compatibility sentinel, not a measured zero; never display, total or export it as a weight. */
   weight: number;
+  /** Historical link has no recorded allocation weight. */
+  allocationUnknown?: boolean;
 }

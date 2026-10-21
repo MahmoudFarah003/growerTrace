@@ -8,8 +8,7 @@ if (!process.env.DATABASE_URL) {
 export default defineConfig({
   schema: path.join(__dirname, "./src/schema/index.ts"),
   dialect: "postgresql",
-  // Legacy cooperative tables predate this codebase and must not be dropped.
-  tablesFilter: ["users", "sessions", "trace_ledgers"],
+  tablesFilter: ["users", "sessions", "trace_ledgers", "growers", "deliveries", "payments", "buyer_crm", "shipments", "shipment_deliveries"],
   dbCredentials: {
     url: process.env.DATABASE_URL,
   },

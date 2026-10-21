@@ -1,7 +1,7 @@
 import { pgTable, integer, jsonb } from "drizzle-orm/pg-core";
 
-// One transaction-locked cooperative ledger. References are checked by domain
-// commands before commit; no arbitrary client state can be written.
+// Transaction lock and auxiliary staff/prices/audit/version/idempotency only.
+// Primary business records live in the relational cooperative tables.
 export const traceLedgers = pgTable("trace_ledgers", {
   id: integer("id").primaryKey(),
   data: jsonb("data").notNull(),

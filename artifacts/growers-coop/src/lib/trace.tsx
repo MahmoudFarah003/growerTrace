@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useExecuteTraceCommand, getGetTraceStateQueryKey } from "@workspace/api-client-react";
-import type { TraceState, TraceCommandAction, Delivery, StaffRole } from "@workspace/api-client-react";
+import type { TraceState, TraceCommandAction, Delivery, StaffRole, Payment, Shipment, ShipmentLine, Grower } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 
 export const roleLabel: Record<string, string> = {
@@ -12,7 +12,7 @@ export const statusLabel: Record<string, string> = {
 };
 export const actionLabel: Record<string, string> = {
   addGrower: "إضافة مزارع", addDelivery: "استلام توريد", evaluate: "تقييم", approveDelivery: "اعتماد توريد", addPrice: "اعتماد سعر",
-  addPayment: "تسجيل دفعة", createShipment: "إنشاء شحنة", updateShipment: "تحديث شحنة", setStaff: "تعيين صلاحية",
+  addPayment: "تسجيل دفعة", createShipment: "إنشاء شحنة", addBuyer: "إضافة مشترٍ", updateShipment: "تحديث شحنة", setStaff: "تعيين صلاحية",
 };
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -28,28 +28,47 @@ export function can(role: StaffRole | string, area: "receive" | "evaluate" | "pa
   return ({ receive: "receiver", evaluate: "evaluator", pay: "accountant", ship: "shipping", admin: "-" } as Record<string, string>)[area] === role;
 }
 
-export const accepted = (d: Delivery) => d.evaluations.length ? d.evaluations[d.evaluations.length - 1].acceptedWeight : 0;
-export const lastGrade = (d: Delivery) => d.evaluations.length ? d.evaluations[d.evaluations.length - 1].grade : "";
+export type Buyer = TraceState["buyers"][number];
+export type XDelivery = Delivery;
+export type XPayment = Payment;
+export type XLine = ShipmentLine;
+export type XShipment = Shipment;
+export type XGrower = Grower;
+export type XState = TraceState;
 
-export function allocated(s: TraceState, deliveryId: string) {
+export const UNKNOWN = "غير معروف";
+export const known = (v: string | null | undefined) => (v && v.trim() ? v : UNKNOWN);
+export const isLegacy = (x: { legacy?: boolean }) => x.legacy === true;
+export const buyersOf = (s: XState) => s.buyers ?? [];
+export const buyerName = (s: XState, sh: XShipment) => buyersOf(s).find((b) => b.id === sh.buyerId)?.name || sh.buyer || UNKNOWN;
+/** recorded shipment total from known line allocations only; null if any line unknown */
+export const linesTotal = (sh: XShipment) => sh.lines.some((l) => l.allocationUnknown) ? null : sh.lines.reduce((a, l) => a + l.weight, 0);
+
+/** accepted weight; 0 only for current-workflow deliveries with evaluations (legacy never counted) */
+export const accepted = (d: XDelivery) => !isLegacy(d) && d.evaluations.length ? d.evaluations[d.evaluations.length - 1].acceptedWeight : 0;
+export const hasAccepted = (d: XDelivery) => !isLegacy(d) && d.evaluations.length > 0;
+export const lastGrade = (d: XDelivery) => d.evaluations.length ? d.evaluations[d.evaluations.length - 1].grade : (d.legacyGrade ?? "");
+
+export function allocated(s: XState, deliveryId: string) {
   let t = 0;
-  for (const sh of s.shipments) for (const l of sh.lines) if (l.deliveryId === deliveryId) t += l.weight;
+  for (const sh of s.shipments) for (const l of sh.lines) if (l.deliveryId === deliveryId && !l.allocationUnknown) t += l.weight;
   return t;
 }
-export const remaining = (s: TraceState, d: Delivery) => Math.max(0, Math.round((accepted(d) - allocated(s, d.id)) * 1000) / 1000);
+export const remaining = (s: XState, d: XDelivery) => isLegacy(d) ? 0 : Math.max(0, Math.round((accepted(d) - allocated(s, d.id)) * 1000) / 1000);
 
 /** per-currency ledger for a grower */
-export function ledger(s: TraceState, growerId: string) {
+export function ledger(s: XState, growerId: string) {
   const m: Record<string, { due: number; paid: number }> = {};
-  for (const d of s.deliveries) if (d.growerId === growerId && d.status === "approved" && d.currency && d.amount != null) {
+  for (const d of s.deliveries) if (!isLegacy(d) && d.growerId === growerId && d.status === "approved" && d.currency && d.amount != null) {
     m[d.currency] ??= { due: 0, paid: 0 }; m[d.currency].due += d.amount;
   }
-  for (const p of s.payments) if (p.growerId === growerId) { m[p.currency] ??= { due: 0, paid: 0 }; m[p.currency].paid += p.amount; }
+  for (const p of s.payments) if (!isLegacy(p) && p.growerId === growerId) { m[p.currency] ??= { due: 0, paid: 0 }; m[p.currency].paid += p.amount; }
   return Object.entries(m).map(([currency, v]) => ({ currency, due: round2(v.due), paid: round2(v.paid), balance: round2(v.due - v.paid) }));
 }
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
-type Ctx = { state: TraceState; refetch: () => void; run: (action: TraceCommandAction, payload: Record<string, unknown>) => Promise<boolean>; pending: boolean };
+export type Action = TraceCommandAction;
+type Ctx = { state: XState; refetch: () => void; run: (action: Action, payload: Record<string, unknown>) => Promise<boolean>; pending: boolean };
 const C = createContext(null as unknown as Ctx);
 export const useTrace = () => useContext(C);
 
@@ -62,7 +81,7 @@ export function TraceProvider({ state, refetch, children }: { state: TraceState;
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const retryRequest = useRef<{ key: string; id: string } | null>(null);
-  const run = useCallback(async (action: TraceCommandAction, payload: Record<string, unknown>) => {
+  const run = useCallback(async (action: Action, payload: Record<string, unknown>) => {
     if (inFlight.current) return false;
     inFlight.current = true;
     const key = JSON.stringify([action, payload]);

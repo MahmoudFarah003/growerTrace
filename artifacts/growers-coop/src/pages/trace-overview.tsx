@@ -1,16 +1,18 @@
 import { Link } from "wouter";
 import { Check, ArrowLeft } from "lucide-react";
-import { useTrace, accepted, remaining, ledger, kg, money, dt, actionLabel } from "@/lib/trace";
+import { useTrace, accepted, isLegacy, remaining, ledger, kg, money, dt, actionLabel } from "@/lib/trace";
 import { PageHead, Panel, Status } from "@/components/trace-ui";
 import { cn } from "@/lib/utils";
 
 export default function Overview() {
   const { state: s } = useTrace();
-  const waitingEval = s.deliveries.filter((d) => d.status === "received");
-  const waitingApprove = s.deliveries.filter((d) => d.status === "evaluated");
-  const shippable = s.deliveries.filter((d) => d.status === "approved" && remaining(s, d) > 0);
-  const received = s.deliveries.reduce((a, d) => a + d.weight, 0);
-  const acc = s.deliveries.filter((d) => d.evaluations.length).reduce((a, d) => a + accepted(d), 0);
+  const cur = s.deliveries.filter((d) => !isLegacy(d));
+  const legacyCount = s.deliveries.length - cur.length;
+  const waitingEval = cur.filter((d) => d.status === "received");
+  const waitingApprove = cur.filter((d) => d.status === "evaluated");
+  const shippable = cur.filter((d) => d.status === "approved" && remaining(s, d) > 0);
+  const received = cur.reduce((a, d) => a + d.weight, 0);
+  const acc = cur.filter((d) => d.evaluations.length).reduce((a, d) => a + accepted(d), 0);
   const bal: Record<string, { due: number; paid: number }> = {};
   for (const g of s.growers) for (const l of ledger(s, g.id)) { bal[l.currency] ??= { due: 0, paid: 0 }; bal[l.currency].due += l.due; bal[l.currency].paid += l.paid; }
   const steps = [
@@ -24,7 +26,7 @@ export default function Overview() {
 
   return (
     <div>
-      <PageHead kicker={`مرحباً ${s.currentUser.name}`} title="لوحة التشغيل" sub="أرقام محسوبة مباشرة من السجل المشترك، تتحدث كل ٣٠ ثانية." />
+      <PageHead kicker={`مرحباً ${s.currentUser.name}`} title="لوحة التشغيل" sub={`أرقام محسوبة من سير العمل الحالي فقط، تتحدث كل ٣٠ ثانية.${legacyCount ? ` ${legacyCount} توريداً تاريخياً مستبعد من المجاميع.` : ""}`} />
       {!allDone && (
         <Panel title="مسار العمل" className="mb-6">
           <ol className="grid gap-2 md:grid-cols-5">
@@ -41,7 +43,7 @@ export default function Overview() {
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ["المزارعون", String(s.growers.length)], ["الوزن المستلم", kg(received)], ["الوزن المقبول", kg(acc)], ["الشحنات", String(s.shipments.length)],
+          ["المزارعون", String(s.growers.length)], ["الوزن المستلم (الحالي)", kg(received)], ["الوزن المقبول (الحالي)", kg(acc)], ["الشحنات", String(s.shipments.length)],
         ].map(([l, v], i) => (
           <div key={l} className="rise rounded-xl border bg-card p-4" style={{ animationDelay: `${i * 60}ms` }}>
             <div className="text-xs text-muted-foreground">{l}</div>

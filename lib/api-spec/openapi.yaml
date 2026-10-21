@@ -277,7 +277,7 @@ components:
       properties:
         action:
           type: string
-          enum: [addGrower, addDelivery, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
+          enum: [addGrower, addBuyer, addDelivery, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
         payload:
           type: object
           additionalProperties: true
@@ -285,11 +285,12 @@ components:
         version: {type: integer}
     TraceState:
       type: object
-      required: [version, growers, deliveries, prices, payments, shipments, staff, audit, currentUser]
+      required: [version, growers, buyers, deliveries, prices, payments, shipments, staff, audit, currentUser]
       properties:
         version: {type: integer}
         currentUser: {$ref: "#/components/schemas/Staff"}
         growers: {type: array, items: {$ref: "#/components/schemas/Grower"}}
+        buyers: {type: array, items: {$ref: "#/components/schemas/Buyer"}}
         deliveries: {type: array, items: {$ref: "#/components/schemas/Delivery"}}
         prices: {type: array, items: {$ref: "#/components/schemas/Price"}}
         payments: {type: array, items: {$ref: "#/components/schemas/Payment"}}
@@ -311,6 +312,18 @@ components:
         name: {type: string}
         village: {type: string}
         phone: {type: string}
+        hectares: {type: number}
+    Buyer:
+      type: object
+      required: [id, name, country, contractStatus, requiresCertification, contactEmail, notes]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        country: {type: string}
+        contractStatus: {type: string}
+        requiresCertification: {type: boolean}
+        contactEmail: {type: string}
+        notes: {type: string}
     Evaluation:
       type: object
       required: [grade, acceptedWeight, reason, actor, at]
@@ -340,6 +353,11 @@ components:
         amount: {type: number}
         approvedBy: {type: string}
         approvedAt: {type: string}
+        legacy: {type: boolean}
+        legacyGrade: {type: string}
+        legacyGrader: {type: string}
+        legacyNotes: {type: string}
+        legible: {type: boolean}
     Price:
       type: object
       required: [id, crop, grade, unitPrice, currency, effectiveFrom, approvedBy, approvedAt]
@@ -365,12 +383,24 @@ components:
         reference: {type: string}
         actor: {type: string}
         at: {type: string}
+        legacy: {type: boolean}
+        season: {type: string}
+        disputeFlag: {type: boolean}
+        disputeNotes: {type: string}
+        recordedAmount: {type: number}
+        paidConfirmed: {type: boolean}
+        calculatedShareKg: {type: number}
     ShipmentLine:
       type: object
       required: [deliveryId, weight]
       properties:
         deliveryId: {type: string}
-        weight: {type: number}
+        weight:
+          type: number
+          description: Measured allocation in kg. When allocationUnknown is true this is a compatibility sentinel, not a measured zero; never display, total or export it as a weight.
+        allocationUnknown:
+          type: boolean
+          description: Historical link has no recorded allocation weight.
     Shipment:
       type: object
       required: [id, number, buyer, destination, date, status, lines, actor, at]
@@ -384,6 +414,10 @@ components:
         lines: {type: array, items: {$ref: "#/components/schemas/ShipmentLine"}}
         actor: {type: string}
         at: {type: string}
+        legacy: {type: boolean}
+        buyerId: {type: string}
+        certificationRequired: {type: boolean}
+        reportedWeight: {type: number}
     Audit:
       type: object
       required: [id, action, entityId, actor, at, details]

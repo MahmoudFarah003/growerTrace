@@ -7,7 +7,7 @@ export class DomainError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 export const initialLedger = (): Ledger => ({
-  version: 0, growers: [], deliveries: [], prices: [], payments: [],
+  version: 0, growers: [], buyers: [], deliveries: [], prices: [], payments: [],
   shipments: [], staff: [], audit: [], requests: [],
 });
 const text = z.string().trim().min(1).max(200);
@@ -21,29 +21,33 @@ const currency = z.enum(["JOD", "USD", "ILS", "EUR"]);
 const optionalText = z.string().trim().max(500).default("");
 export const roles = ["admin", "receiver", "evaluator", "accountant", "shipping", "pending"] as const;
 const schemas = {
-  addGrower: z.object({ name: text, village: optionalText, phone: optionalText }),
-  addDelivery: z.object({ growerId: text, crop: text, weight: kg, date: day }),
+  addGrower: z.object({ name: text, village: optionalText, phone: optionalText,
+    hectares: z.number().finite().nonnegative().max(999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001).optional() }),
+  addBuyer: z.object({ name: text, country: text, contractStatus: text, requiresCertification: z.boolean(), contactEmail: z.union([z.email(), z.literal("")]), notes: optionalText }),
+  // The existing source gross_weight_kg column has two decimal places.
+  addDelivery: z.object({ growerId: text, crop: text, weight: kg.refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "وزن الاستلام حتى منزلتين عشريتين"), date: day }),
   evaluate: z.object({ deliveryId: text, grade: text, acceptedWeight: kg, reason: optionalText }),
   approveDelivery: z.object({ deliveryId: text, priceId: text }),
   addPrice: z.object({ crop: text, grade: text, unitPrice: amount, currency, effectiveFrom: day }),
-  addPayment: z.object({ growerId: text, amount, currency, date: day, method: text, reference: text }),
-  createShipment: z.object({ buyer: text, destination: text, date: day, lines: z.array(z.object({ deliveryId: text, weight: kg })).min(1).max(1000) }),
+  addPayment: z.object({ growerId: text, season: text, amount, currency, date: day, method: text, reference: text }),
+  createShipment: z.object({ buyerId: text, destination: text, date: day, lines: z.array(z.object({ deliveryId: text, weight: kg })).min(1).max(1000) }),
   updateShipment: z.object({ shipmentId: text, status: z.enum(["preparing", "shipped", "delivered"]) }),
   setStaff: z.object({ userId: text, role: z.enum(roles) }),
 };
 const allowed: Record<TraceCommand["action"], Staff["role"][]> = {
-  addGrower: ["receiver"], addDelivery: ["receiver"], evaluate: ["evaluator"],
+  addGrower: ["receiver"], addBuyer: ["shipping"], addDelivery: ["receiver"], evaluate: ["evaluator"],
   approveDelivery: ["evaluator"], addPrice: [], addPayment: ["accountant"],
   createShipment: ["shipping"], updateShipment: ["shipping"], setStaff: [],
 };
 const cents = (n: number) => Math.round(n * 100);
 const grams = (n: number) => Math.round(n * 1000);
 export function balance(s: Ledger, growerId: string, cur: string) {
-  const total = s.deliveries.filter(d => d.growerId === growerId && d.status === "approved" && d.currency === cur).reduce((n,d) => n + cents(d.amount ?? 0),0);
-  const paid = s.payments.filter(p => p.growerId === growerId && p.currency === cur).reduce((n,p) => n + cents(p.amount),0);
+  const total = s.deliveries.filter(d => d.growerId === growerId && !d.legacy && d.status === "approved" && d.currency === cur).reduce((n,d) => n + cents(d.amount ?? 0),0);
+  const paid = s.payments.filter(p => p.growerId === growerId && p.currency === cur && !p.legacy && p.paidConfirmed !== false && !p.disputeFlag).reduce((n,p) => n + cents(p.amount),0);
   return { total: total / 100, paid: paid / 100, remaining: (total - paid) / 100 };
 }
 export function remainingWeight(s: Ledger, d: Delivery) {
+  if (d.legacy || s.shipments.some(sh => sh.lines.some(l => l.deliveryId === d.id && l.allocationUnknown))) return 0;
   const used = s.shipments.flatMap(sh => sh.lines).filter(l => l.deliveryId === d.id).reduce((n,l) => n + grams(l.weight), 0);
   return (grams(d.evaluations.at(-1)?.acceptedWeight ?? 0) - used) / 1000;
 }
@@ -66,6 +70,10 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
       const p = schemas.addGrower.parse(command.payload);
       s.growers.push({id, ...p}); details = p.name; break;
     }
+    case "addBuyer": {
+      const p = schemas.addBuyer.parse(command.payload);
+      s.buyers.push({id, ...p}); details = p.name; break;
+    }
     case "addDelivery": {
       const p = schemas.addDelivery.parse(command.payload);
       find(s.growers, p.growerId);
@@ -77,6 +85,7 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
     case "evaluate": {
       const p = schemas.evaluate.parse(command.payload);
       const d = find(s.deliveries, p.deliveryId); entityId = d.id;
+      if (d.legacy) throw new DomainError("السجل تاريخي؛ يلزم تدقيق مصدره في مسار مراجعة مستقل قبل التقييم");
       if (d.status === "approved") throw new DomainError("التسليم معتمد؛ لا يمكن تغيير تقييمه بعد تثبيت المستحقات");
       if (grams(p.acceptedWeight) > grams(d.weight)) throw new DomainError("الوزن المقبول لا يتجاوز وزن التسليم");
       if (d.evaluations.length && !p.reason) throw new DomainError("اذكر سبب تعديل التقييم لحفظ أثر المراجعة");
@@ -91,6 +100,7 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
     case "approveDelivery": {
       const p = schemas.approveDelivery.parse(command.payload);
       const d = find(s.deliveries, p.deliveryId); entityId = d.id;
+      if (d.legacy) throw new DomainError("لا يمكن اعتماد تسليم تاريخي غير مراجع");
       const price = find(s.prices, p.priceId);
       const evaluation = d.evaluations.at(-1);
       if (d.status !== "evaluated" || !evaluation) throw new DomainError("يلزم تقييم بشري قبل الاعتماد");
@@ -107,24 +117,27 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
       if (p.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل سداد فعلي بتاريخ مستقبلي");
       if (cents(p.amount) > cents(balance(s,p.growerId,p.currency).remaining)) throw new DomainError("الدفعة تتجاوز الرصيد المستحق بهذه العملة");
       if (s.payments.some(x => x.reference === p.reference && x.method === p.method)) throw new DomainError("مرجع الدفع مسجل مسبقًا لهذه الطريقة");
-      s.payments.push({id, ...p, actor: user.name, at: now});
+      s.payments.push({id, ...p, paidConfirmed: true, actor: user.name, at: now});
       details = `${p.amount} ${p.currency} / ${p.reference}`; break;
     }
     case "createShipment": {
       const p = schemas.createShipment.parse(command.payload);
+      const buyer = find(s.buyers,p.buyerId);
       if (new Set(p.lines.map(l => l.deliveryId)).size !== p.lines.length) throw new DomainError("لا تكرر نفس التسليم في الشحنة");
       for (const line of p.lines) {
         const d = find(s.deliveries,line.deliveryId);
-        if (d.status !== "approved") throw new DomainError("تضم الشحنة تسليمات معتمدة فقط");
+        if (d.legacy || d.status !== "approved") throw new DomainError("تضم الشحنة تسليمات معتمدة غير تاريخية فقط");
+        if (s.shipments.some(sh => sh.lines.some(l => l.deliveryId === d.id && l.allocationUnknown))) throw new DomainError("يوجد تخصيص تاريخي مجهول الوزن؛ يلزم مراجعته أولاً");
         if (grams(line.weight) > grams(remainingWeight(s,d))) throw new DomainError(`الوزن المخصص يتجاوز المتاح في ${d.number}`);
       }
       const number = `SH-${String(s.shipments.length + 1).padStart(6, "0")}`;
-      s.shipments.push({id, number, ...p, status:"preparing",actor:user.name,at:now});
+      s.shipments.push({id, number, ...p, buyer:buyer.name, certificationRequired:buyer.requiresCertification, status:"preparing",actor:user.name,at:now});
       details = number; break;
     }
     case "updateShipment": {
       const p = schemas.updateShipment.parse(command.payload);
       const sh = find(s.shipments,p.shipmentId); entityId = sh.id;
+      if (sh.legacy) throw new DomainError("حالة الشحنة التاريخية غير موثقة؛ يلزم مسار مراجعة مستقل");
       const next = {preparing:"shipped",shipped:"delivered",delivered:null};
       if (next[sh.status] !== p.status) throw new DomainError("تسلسل الشحنة: تجهيز ثم شحن ثم تسليم");
       sh.status = p.status; details = `${sh.number}: ${p.status}`; break;

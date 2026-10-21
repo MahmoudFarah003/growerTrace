@@ -11,6 +11,7 @@ import { Deliveries, DeliveryDetail } from '@/pages/trace-deliveries';
 import Pricing from '@/pages/trace-pricing';
 import Payments from '@/pages/trace-payments';
 import { Shipments, ShipmentDetail } from '@/pages/trace-shipments';
+import Buyers from '@/pages/trace-buyers';
 import { Staff, Audit } from '@/pages/trace-admin';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
@@ -32,6 +33,7 @@ function Router() {
           <Route path="/payments" component={Payments} />
           <Route path="/shipments" component={Shipments} />
           <Route path="/shipments/:id" component={ShipmentDetail} />
+          <Route path="/buyers" component={Buyers} />
           <Route path="/staff" component={Staff} />
           <Route path="/audit" component={Audit} />
           <Route component={NotFound} />

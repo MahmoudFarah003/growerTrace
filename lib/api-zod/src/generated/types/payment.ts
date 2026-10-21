@@ -16,4 +16,11 @@ export interface Payment {
   reference: string;
   actor: string;
   at: string;
+  legacy?: boolean;
+  season?: string;
+  disputeFlag?: boolean;
+  disputeNotes?: string;
+  recordedAmount?: number;
+  paidConfirmed?: boolean;
+  calculatedShareKg?: number;
 }

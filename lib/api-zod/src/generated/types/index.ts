@@ -11,6 +11,7 @@ export * from './authorizationSessionHeaderParameter';
 export * from './authUser';
 export * from './authUserEnvelope';
 export * from './beginBrowserLoginParams';
+export * from './buyer';
 export * from './delivery';
 export * from './deliveryStatus';
 export * from './errorEnvelope';

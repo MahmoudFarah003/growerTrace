@@ -110,7 +110,17 @@ export const GetTraceStateResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "village": zod.string(),
-  "phone": zod.string()
+  "phone": zod.string(),
+  "hectares": zod.number().optional()
+})),
+  "buyers": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "country": zod.string(),
+  "contractStatus": zod.string(),
+  "requiresCertification": zod.boolean(),
+  "contactEmail": zod.string(),
+  "notes": zod.string()
 })),
   "deliveries": zod.array(zod.object({
   "id": zod.string(),
@@ -134,7 +144,12 @@ export const GetTraceStateResponse = zod.object({
   "currency": zod.string().optional(),
   "amount": zod.number().optional(),
   "approvedBy": zod.string().optional(),
-  "approvedAt": zod.string().optional()
+  "approvedAt": zod.string().optional(),
+  "legacy": zod.boolean().optional(),
+  "legacyGrade": zod.string().optional(),
+  "legacyGrader": zod.string().optional(),
+  "legacyNotes": zod.string().optional(),
+  "legible": zod.boolean().optional()
 })),
   "prices": zod.array(zod.object({
   "id": zod.string(),
@@ -155,7 +170,14 @@ export const GetTraceStateResponse = zod.object({
   "method": zod.string(),
   "reference": zod.string(),
   "actor": zod.string(),
-  "at": zod.string()
+  "at": zod.string(),
+  "legacy": zod.boolean().optional(),
+  "season": zod.string().optional(),
+  "disputeFlag": zod.boolean().optional(),
+  "disputeNotes": zod.string().optional(),
+  "recordedAmount": zod.number().optional(),
+  "paidConfirmed": zod.boolean().optional(),
+  "calculatedShareKg": zod.number().optional()
 })),
   "shipments": zod.array(zod.object({
   "id": zod.string(),
@@ -166,10 +188,15 @@ export const GetTraceStateResponse = zod.object({
   "status": zod.enum(['preparing', 'shipped', 'delivered']),
   "lines": zod.array(zod.object({
   "deliveryId": zod.string(),
-  "weight": zod.number()
+  "weight": zod.number().describe('Measured allocation in kg. When allocationUnknown is true this is a compatibility sentinel, not a measured zero; never display, total or export it as a weight.'),
+  "allocationUnknown": zod.boolean().optional().describe('Historical link has no recorded allocation weight.')
 })),
   "actor": zod.string(),
-  "at": zod.string()
+  "at": zod.string(),
+  "legacy": zod.boolean().optional(),
+  "buyerId": zod.string().optional(),
+  "certificationRequired": zod.boolean().optional(),
+  "reportedWeight": zod.number().optional()
 })),
   "staff": zod.array(zod.object({
   "id": zod.string(),
@@ -188,7 +215,7 @@ export const GetTraceStateResponse = zod.object({
 
 
 export const ExecuteTraceCommandBody = zod.object({
-  "action": zod.enum(['addGrower', 'addDelivery', 'evaluate', 'approveDelivery', 'addPrice', 'addPayment', 'createShipment', 'updateShipment', 'setStaff']),
+  "action": zod.enum(['addGrower', 'addBuyer', 'addDelivery', 'evaluate', 'approveDelivery', 'addPrice', 'addPayment', 'createShipment', 'updateShipment', 'setStaff']),
   "payload": zod.record(zod.string(), zod.unknown()),
   "requestId": zod.string(),
   "version": zod.number().int()
@@ -205,7 +232,17 @@ export const ExecuteTraceCommandResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "village": zod.string(),
-  "phone": zod.string()
+  "phone": zod.string(),
+  "hectares": zod.number().optional()
+})),
+  "buyers": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "country": zod.string(),
+  "contractStatus": zod.string(),
+  "requiresCertification": zod.boolean(),
+  "contactEmail": zod.string(),
+  "notes": zod.string()
 })),
   "deliveries": zod.array(zod.object({
   "id": zod.string(),
@@ -229,7 +266,12 @@ export const ExecuteTraceCommandResponse = zod.object({
   "currency": zod.string().optional(),
   "amount": zod.number().optional(),
   "approvedBy": zod.string().optional(),
-  "approvedAt": zod.string().optional()
+  "approvedAt": zod.string().optional(),
+  "legacy": zod.boolean().optional(),
+  "legacyGrade": zod.string().optional(),
+  "legacyGrader": zod.string().optional(),
+  "legacyNotes": zod.string().optional(),
+  "legible": zod.boolean().optional()
 })),
   "prices": zod.array(zod.object({
   "id": zod.string(),
@@ -250,7 +292,14 @@ export const ExecuteTraceCommandResponse = zod.object({
   "method": zod.string(),
   "reference": zod.string(),
   "actor": zod.string(),
-  "at": zod.string()
+  "at": zod.string(),
+  "legacy": zod.boolean().optional(),
+  "season": zod.string().optional(),
+  "disputeFlag": zod.boolean().optional(),
+  "disputeNotes": zod.string().optional(),
+  "recordedAmount": zod.number().optional(),
+  "paidConfirmed": zod.boolean().optional(),
+  "calculatedShareKg": zod.number().optional()
 })),
   "shipments": zod.array(zod.object({
   "id": zod.string(),
@@ -261,10 +310,15 @@ export const ExecuteTraceCommandResponse = zod.object({
   "status": zod.enum(['preparing', 'shipped', 'delivered']),
   "lines": zod.array(zod.object({
   "deliveryId": zod.string(),
-  "weight": zod.number()
+  "weight": zod.number().describe('Measured allocation in kg. When allocationUnknown is true this is a compatibility sentinel, not a measured zero; never display, total or export it as a weight.'),
+  "allocationUnknown": zod.boolean().optional().describe('Historical link has no recorded allocation weight.')
 })),
   "actor": zod.string(),
-  "at": zod.string()
+  "at": zod.string(),
+  "legacy": zod.boolean().optional(),
+  "buyerId": zod.string().optional(),
+  "certificationRequired": zod.boolean().optional(),
+  "reportedWeight": zod.number().optional()
 })),
   "staff": zod.array(zod.object({
   "id": zod.string(),

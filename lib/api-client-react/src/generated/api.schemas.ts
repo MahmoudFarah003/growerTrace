@@ -52,6 +52,7 @@ export type TraceCommandAction = typeof TraceCommandAction[keyof typeof TraceCom
 
 export const TraceCommandAction = {
   addGrower: 'addGrower',
+  addBuyer: 'addBuyer',
   addDelivery: 'addDelivery',
   evaluate: 'evaluate',
   approveDelivery: 'approveDelivery',
@@ -94,6 +95,17 @@ export interface Grower {
   name: string;
   village: string;
   phone: string;
+  hectares?: number;
+}
+
+export interface Buyer {
+  id: string;
+  name: string;
+  country: string;
+  contractStatus: string;
+  requiresCertification: boolean;
+  contactEmail: string;
+  notes: string;
 }
 
 export type DeliveryStatus = typeof DeliveryStatus[keyof typeof DeliveryStatus];
@@ -130,6 +142,11 @@ export interface Delivery {
   amount?: number;
   approvedBy?: string;
   approvedAt?: string;
+  legacy?: boolean;
+  legacyGrade?: string;
+  legacyGrader?: string;
+  legacyNotes?: string;
+  legible?: boolean;
 }
 
 export interface Price {
@@ -153,6 +170,13 @@ export interface Payment {
   reference: string;
   actor: string;
   at: string;
+  legacy?: boolean;
+  season?: string;
+  disputeFlag?: boolean;
+  disputeNotes?: string;
+  recordedAmount?: number;
+  paidConfirmed?: boolean;
+  calculatedShareKg?: number;
 }
 
 export type ShipmentStatus = typeof ShipmentStatus[keyof typeof ShipmentStatus];
@@ -166,7 +190,10 @@ export const ShipmentStatus = {
 
 export interface ShipmentLine {
   deliveryId: string;
+  /** Measured allocation in kg. When allocationUnknown is true this is a compatibility sentinel, not a measured zero; never display, total or export it as a weight. */
   weight: number;
+  /** Historical link has no recorded allocation weight. */
+  allocationUnknown?: boolean;
 }
 
 export interface Shipment {
@@ -179,6 +206,10 @@ export interface Shipment {
   lines: ShipmentLine[];
   actor: string;
   at: string;
+  legacy?: boolean;
+  buyerId?: string;
+  certificationRequired?: boolean;
+  reportedWeight?: number;
 }
 
 export interface Audit {
@@ -194,6 +225,7 @@ export interface TraceState {
   version: number;
   currentUser: Staff;
   growers: Grower[];
+  buyers: Buyer[];
   deliveries: Delivery[];
   prices: Price[];
   payments: Payment[];

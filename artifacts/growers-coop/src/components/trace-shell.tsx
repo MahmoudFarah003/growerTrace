@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, ShieldCheck, ScrollText, Menu, LogOut, LogIn, Hourglass, RefreshCw } from "lucide-react";
+import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, LogIn, Hourglass, RefreshCw } from "lucide-react";
 import { useGetTraceState, getGetTraceStateQueryKey } from "@workspace/api-client-react";
 import { TraceProvider, roleLabel } from "@/lib/trace";
 import { Btn, Skeleton } from "@/components/trace-ui";
@@ -13,6 +13,7 @@ const nav = [
   { href: "/pricing", label: "الأسعار المعتمدة", icon: Scale },
   { href: "/payments", label: "المستحقات والدفعات", icon: Wallet },
   { href: "/shipments", label: "الشحنات", icon: Ship },
+  { href: "/buyers", label: "المشترون", icon: Building2 },
   { href: "/staff", label: "الفريق والصلاحيات", icon: ShieldCheck },
   { href: "/audit", label: "سجل التدقيق", icon: ScrollText },
 ];

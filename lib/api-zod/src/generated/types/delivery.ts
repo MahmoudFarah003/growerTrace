@@ -25,4 +25,9 @@ export interface Delivery {
   amount?: number;
   approvedBy?: string;
   approvedAt?: string;
+  legacy?: boolean;
+  legacyGrade?: string;
+  legacyGrader?: string;
+  legacyNotes?: string;
+  legible?: boolean;
 }

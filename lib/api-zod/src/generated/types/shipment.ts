@@ -18,4 +18,8 @@ export interface Shipment {
   lines: ShipmentLine[];
   actor: string;
   at: string;
+  legacy?: boolean;
+  buyerId?: string;
+  certificationRequired?: boolean;
+  reportedWeight?: number;
 }

@@ -2,23 +2,25 @@ import { Router } from "express";
 import type { Request } from "express";
 import { pool } from "@workspace/db";
 import { ExecuteTraceCommandBody, GetTraceStateResponse } from "@workspace/api-zod";
-import type { Staff, TraceState } from "@workspace/api-zod";
+import type { Staff, TraceState, TraceCommand } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/authMiddleware";
 import { applyCommand, DomainError, initialLedger, type Ledger } from "../lib/trace-domain";
 import { traceCsv } from "../lib/trace-export";
+import { ledgerMetadata, lockBusinessTables, readRelationalState, persistRelationalState } from "../lib/trace-storage";
 
 const router = Router();
 router.use("/growertrace", requireAuth);
 // All ledger mutations are serialized on one row, including idempotency keys,
 // payment balance checks and shipment allocations. This prevents overspending
 // or over-allocation across simultaneous requests.
-async function withLedger<T>(req: Request, action: (s: Ledger, user: Staff) => T) {
+async function withLedger<T>(req: Request, action: (s: Ledger, user: Staff) => T, command?: TraceCommand) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("INSERT INTO trace_ledgers(id,data) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(initialLedger())]);
+    await client.query("INSERT INTO trace_ledgers(id,data) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(ledgerMetadata(initialLedger()))]);
     const result = await client.query("SELECT data FROM trace_ledgers WHERE id=1 FOR UPDATE");
-    const s: Ledger = result.rows[0].data;
+    await lockBusinessTables(client);
+    let s = await readRelationalState(client,result.rows[0].data);
     const auth = req.user!;
     let user = s.staff.find(u => u.id === auth.id);
     if (!user) {
@@ -28,15 +30,22 @@ async function withLedger<T>(req: Request, action: (s: Ledger, user: Staff) => T
       s.audit.push({id:crypto.randomUUID(),action:"staffJoined",entityId:user.id,actor:user.name,at:new Date().toISOString(),details:user.role});
       // Persist new pending staff so an administrator can approve them even
       // though their operational-state request is forbidden below.
-      await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=1",[JSON.stringify(s)]);
+      await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=1",[JSON.stringify(ledgerMetadata(s))]);
       if (user.role === "pending") {
         await client.query("COMMIT");
         throw new DomainError("الحساب بانتظار تفعيل صلاحياته من مدير التعاونية",403);
       }
     }
     if (user.role === "pending") throw new DomainError("الحساب بانتظار موافقة مدير التعاونية",403);
+    if (command) {
+      const before = structuredClone(s);
+      applyCommand(s,user,command);
+      await persistRelationalState(client,before,s);
+      // Project from persisted rows, not transient UUIDs or rounded SQL inputs.
+      s = await readRelationalState(client,ledgerMetadata(s));
+    }
     const output = action(s,user);
-    await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=1",[JSON.stringify(s)]);
+    await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=1",[JSON.stringify(ledgerMetadata(s))]);
     await client.query("COMMIT");
     return output;
   } catch(error) {
@@ -68,7 +77,7 @@ router.post("/growertrace/commands", async (req,res) => {
     if (!req.is("application/json")) throw new DomainError("صيغة الطلب غير صالحة");
     const parsed = ExecuteTraceCommandBody.safeParse(req.body);
     if (!parsed.success || !/^[0-9a-f-]{36}$/i.test(parsed.data.requestId) || !Number.isInteger(parsed.data.version)) throw new DomainError("طلب غير صالح");
-    res.json(await withLedger(req,(s,user) => publicState(applyCommand(s,user,parsed.data),user)));
+    res.json(await withLedger(req,publicState,parsed.data));
   } catch(e) { fail(res,req,e); }
 });
 router.get("/growertrace/exports/:kind/:id", async(req,res) => {

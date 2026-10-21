@@ -40,10 +40,10 @@ export default function Growers() {
           aside={<label className="relative"><span className="sr-only">بحث</span><Search className="absolute right-2.5 top-2.5 size-4 opacity-40" /><input type="search" className={inputCls + " h-9 w-48 pr-8"} placeholder="بحث بالاسم أو القرية" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-search-growers" /></label>}>
           {s.growers.length === 0 ? <Empty title="لا مزارعين بعد" body="ابدأ بتسجيل أول مزارع، ثم استلم توريده على الميزان." /> :
             list.length === 0 ? <p className="text-sm text-muted-foreground">لا نتائج مطابقة.</p> :
-            <Table head={["الاسم", "القرية", "الهاتف", "التوريدات", "الرصيد"]}>
+            <Table head={["الاسم", "القرية", "الهاتف", "الهكتارات", "التوريدات", "الرصيد"]}>
               {list.map((g) => (
                 <tr key={g.id} data-testid={`row-grower-${g.id}`}>
-                  <td className="px-3 py-2.5 font-medium">{g.name}</td><td className="px-3">{g.village}</td><td className="num px-3" dir="ltr">{g.phone}</td>
+                  <td className="px-3 py-2.5 font-medium">{g.name}</td><td className="px-3">{g.village}</td><td className="num px-3" dir="ltr">{g.phone || "—"}</td><td className="num px-3">{g.hectares != null ? g.hectares.toLocaleString("en-US") : "—"}</td>
                   <td className="num px-3">{s.deliveries.filter((d) => d.growerId === g.id).length}</td>
                   <td className="num px-3 text-xs"><Link href={`/payments?grower=${g.id}`} className="text-primary hover:underline">{ledger(s, g.id).map((l) => money(l.balance, l.currency)).join(" · ") || "—"}</Link></td>
                 </tr>))}
