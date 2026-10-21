@@ -152,6 +152,54 @@ export interface TraceabilityReport {
   shipments: TraceabilityShipment[];
 }
 
+export type PaymentDisputeInputAction = typeof PaymentDisputeInputAction[keyof typeof PaymentDisputeInputAction];
+
+
+export const PaymentDisputeInputAction = {
+  open: 'open',
+  close: 'close',
+} as const;
+
+export interface PaymentDisputeInput {
+  action: PaymentDisputeInputAction;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  reason: string;
+  /** @minLength 1 */
+  revision: string;
+  requestId: string;
+}
+
+export type PaymentDisputeEventAction = typeof PaymentDisputeEventAction[keyof typeof PaymentDisputeEventAction];
+
+
+export const PaymentDisputeEventAction = {
+  open: 'open',
+  close: 'close',
+} as const;
+
+export interface PaymentDisputeEvent {
+  id: string;
+  action: PaymentDisputeEventAction;
+  /** @nullable */
+  actorName: string | null;
+  createdAt: string;
+  reason: string;
+  /** @nullable */
+  previousNotes: string | null;
+}
+
+export interface PaymentDispute {
+  paymentId: number;
+  disputeFlag: boolean;
+  /** @nullable */
+  disputeNotes: string | null;
+  revision: string;
+  history: PaymentDisputeEvent[];
+}
+
 export interface MissingGradeInput {
   /**
      * @minLength 1
@@ -213,6 +261,8 @@ export type OfficialReportGrowerGradeBreakdownItem = {
 
 export interface OfficialReportGrower {
   id: number;
+  /** @nullable */
+  paymentId: number | null;
   name: string;
   /** @nullable */
   village: string | null;

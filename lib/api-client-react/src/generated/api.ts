@@ -44,6 +44,8 @@ import type {
   MissingGradeInput,
   OfficialPaymentsReport,
   PasswordLoginRequest,
+  PaymentDispute,
+  PaymentDisputeInput,
   TraceCommand,
   TraceState,
   TraceabilityReport,
@@ -379,6 +381,160 @@ export function useGetOfficialPaymentsReport<TData = Awaited<ReturnType<typeof g
 
 
 
+
+export const getGetPaymentDisputeUrl = (id: number,) => {
+
+
+
+
+  return `/api/growertrace/payments/${id}/dispute`
+}
+
+export const getPaymentDispute = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<PaymentDispute> => {
+
+  return customFetch<PaymentDispute>(getGetPaymentDisputeUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPaymentDisputeQueryKey = (id: number,) => {
+    return [
+    `/api/growertrace/payments/${id}/dispute`
+    ] as const;
+    }
+
+
+export const getGetPaymentDisputeQueryOptions = <TData = Awaited<ReturnType<typeof getPaymentDispute>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaymentDispute>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPaymentDisputeQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaymentDispute>>> = ({ signal }) => getPaymentDispute(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPaymentDispute>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPaymentDisputeQueryResult = NonNullable<Awaited<ReturnType<typeof getPaymentDispute>>>
+export type GetPaymentDisputeQueryError = ErrorType<unknown>
+
+
+
+export function useGetPaymentDispute<TData = Awaited<ReturnType<typeof getPaymentDispute>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaymentDispute>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPaymentDisputeQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePaymentDisputeUrl = (id: number,) => {
+
+
+
+
+  return `/api/growertrace/payments/${id}/dispute`
+}
+
+export const updatePaymentDispute = async (id: number,
+    paymentDisputeInput: PaymentDisputeInput, options?: Parameters<typeof customFetch>[1]): Promise<PaymentDispute> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PaymentDispute>(getUpdatePaymentDisputeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(paymentDisputeInput)
+  }
+);}
+
+
+
+
+
+export const getUpdatePaymentDisputeMutationKey = () => ['updatePaymentDispute'] as const;
+
+export const getUpdatePaymentDisputeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaymentDispute>>, TError,UpdatePaymentDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePaymentDispute>>, TError,UpdatePaymentDisputeMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePaymentDisputeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePaymentDispute>>, UpdatePaymentDisputeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePaymentDispute(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePaymentDisputeMutationResult = NonNullable<Awaited<ReturnType<typeof updatePaymentDispute>>>
+    export type UpdatePaymentDisputeMutationBody = BodyType<PaymentDisputeInput>
+    export type UpdatePaymentDisputeMutationError = ErrorType<void>
+    export type UpdatePaymentDisputeMutationVariables = {id: number;data: BodyType<PaymentDisputeInput>}
+
+    export const useUpdatePaymentDispute = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaymentDispute>>, TError,UpdatePaymentDisputeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePaymentDispute>>,
+        TError,
+        UpdatePaymentDisputeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePaymentDisputeMutationOptions(options));
+    }
 
 export const getCompleteMissingDeliveryGradeUrl = (id: number,) => {
 

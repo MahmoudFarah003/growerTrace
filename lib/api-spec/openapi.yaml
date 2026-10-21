@@ -66,6 +66,40 @@ paths:
               schema: {$ref: '#/components/schemas/OfficialPaymentsReport'}
         '409':
           description: Season mapping is ambiguous
+  /growertrace/payments/{id}/dispute:
+    get:
+      operationId: getPaymentDispute
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Payment dispute and immutable history for authorized finance or admin members
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentDispute'}
+    post:
+      operationId: updatePaymentDispute
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PaymentDisputeInput'}
+      responses:
+        '200':
+          description: Dispute recorded without changing financial values
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentDispute'}
+        '409':
+          description: Stale revision, invalid transition or conflicting request replay
   /growertrace/deliveries/{id}/complete-grade:
     post:
       operationId: completeMissingDeliveryGrade
@@ -568,6 +602,36 @@ components:
         generatedAt: {type: string}
         generationMs: {type: number}
         shipments: {type: array, items: {$ref: '#/components/schemas/TraceabilityShipment'}}
+    PaymentDisputeInput:
+      type: object
+      additionalProperties: false
+      required: [action, reason, revision, requestId]
+      properties:
+        action: {type: string, enum: [open, close]}
+        reason: {type: string, minLength: 1, maxLength: 1000}
+        revision: {type: string, minLength: 1}
+        requestId: {type: string, format: uuid}
+    PaymentDisputeEvent:
+      type: object
+      required: [id, action, actorName, createdAt, reason, previousNotes]
+      properties:
+        id: {type: string}
+        action: {type: string, enum: [open, close]}
+        actorName: {type: [string, "null"]}
+        createdAt: {type: string}
+        reason: {type: string}
+        previousNotes: {type: [string, "null"]}
+    PaymentDispute:
+      type: object
+      required: [paymentId, disputeFlag, disputeNotes, revision, history]
+      properties:
+        paymentId: {type: integer}
+        disputeFlag: {type: boolean}
+        disputeNotes: {type: [string, "null"]}
+        revision: {type: string}
+        history:
+          type: array
+          items: {$ref: '#/components/schemas/PaymentDisputeEvent'}
     MissingGradeInput:
       type: object
       required: [grade, graderName]
@@ -596,9 +660,10 @@ components:
         gradeRecordedBy: {type: [string, "null"]}
     OfficialReportGrower:
       type: object
-      required: [id, name, village, grossWeightKg, shareKg, amountIls, differenceKg, impliedRate, status, paidDate, disputeFlag, disputeNotes, incomplete, paymentReview, gradeBreakdown, deliveries]
+      required: [id, paymentId, name, village, grossWeightKg, shareKg, amountIls, differenceKg, impliedRate, status, paidDate, disputeFlag, disputeNotes, incomplete, paymentReview, gradeBreakdown, deliveries]
       properties:
         id: {type: integer}
+        paymentId: {type: [integer, "null"]}
         name: {type: string}
         village: {type: [string, "null"]}
         grossWeightKg: {type: [number, "null"]}

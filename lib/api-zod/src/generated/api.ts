@@ -134,6 +134,7 @@ export const GetOfficialPaymentsReportResponse = zod.object({
   "graders": zod.array(zod.string()),
   "growers": zod.array(zod.object({
   "id": zod.number().int(),
+  "paymentId": zod.number().int().nullable(),
   "name": zod.string(),
   "village": zod.string().nullable(),
   "grossWeightKg": zod.number().nullable(),
@@ -171,6 +172,64 @@ export const GetOfficialPaymentsReportResponse = zod.object({
   "destination": zod.string().nullable(),
   "reportedWeightKg": zod.number().nullable(),
   "linkedWeightKg": zod.number().nullable()
+}))
+})
+
+
+
+
+
+export const GetPaymentDisputeParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const GetPaymentDisputeResponse = zod.object({
+  "paymentId": zod.number().int(),
+  "disputeFlag": zod.boolean(),
+  "disputeNotes": zod.string().nullable(),
+  "revision": zod.string(),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.enum(['open', 'close']),
+  "actorName": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "reason": zod.string(),
+  "previousNotes": zod.string().nullable()
+}))
+})
+
+
+
+
+
+export const UpdatePaymentDisputeParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const updatePaymentDisputeBodyReasonMax = 1000;
+
+
+
+
+export const UpdatePaymentDisputeBody = zod.object({
+  "action": zod.enum(['open', 'close']),
+  "reason": zod.string().min(1).max(updatePaymentDisputeBodyReasonMax),
+  "revision": zod.string().min(1),
+  "requestId": zod.string().uuid()
+})
+
+export const UpdatePaymentDisputeResponse = zod.object({
+  "paymentId": zod.number().int(),
+  "disputeFlag": zod.boolean(),
+  "disputeNotes": zod.string().nullable(),
+  "revision": zod.string(),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.enum(['open', 'close']),
+  "actorName": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "reason": zod.string(),
+  "previousNotes": zod.string().nullable()
 }))
 })
 

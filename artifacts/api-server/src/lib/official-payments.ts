@@ -16,7 +16,7 @@ export async function readOfficialPayments(c: PoolClient, cooperativeId: number,
   const season = selectedSeason ?? seasons[0];
   if (!seasons.includes(season)) throw new DomainError("الموسم غير موجود", 404);
   const growers = await c.query("SELECT grower_id,grower_name,village FROM growers WHERE cooperative_id=$1 ORDER BY grower_name,grower_id", [cooperativeId]);
-  const payments = await c.query("SELECT grower_id,calculated_share_kg,amount_ils,paid_date::text,dispute_flag,dispute_notes FROM payments WHERE cooperative_id=$1 AND season=$2", [cooperativeId, season]);
+  const payments = await c.query("SELECT payment_id,grower_id,calculated_share_kg,amount_ils,paid_date::text,dispute_flag,dispute_notes FROM payments WHERE cooperative_id=$1 AND season=$2", [cooperativeId, season]);
   if (new Set(payments.rows.map(p => p.grower_id)).size !== payments.rows.length)
     throw new DomainError("توجد عدة قيم رسمية للمزارع في الموسم نفسه؛ لا يمكن جمعها دون تحديد المقصود بالسجلات.", 409);
   const source = await c.query(`SELECT d.delivery_id,d.grower_id,d.delivery_date::text,d.gross_weight_kg,d.delivery_value_ils,d.grade,d.grader_name,d.notes,d.legible,
@@ -48,7 +48,7 @@ export async function readOfficialPayments(c: PoolClient, cooperativeId: number,
     const amountIls = num(p?.amount_ils ?? null);
     const grades = [...new Set(deliveries.map(d => d.grade))];
     return {
-      id: g.grower_id, name: g.grower_name, village: g.village, grossWeightKg, shareKg, amountIls,
+      id: g.grower_id, paymentId: p?.payment_id ?? null, name: g.grower_name, village: g.village, grossWeightKg, shareKg, amountIls,
       differenceKg: grossWeightKg === null || shareKg === null ? null : round(grossWeightKg - shareKg),
       impliedRate: shareKg !== null && shareKg > 0 && amountIls !== null ? amountIls / shareKg : null,
       status: !p ? "unrecorded" : p.dispute_flag === true ? "disputed" : p.paid_date !== null ? "paid" : "unpaid",

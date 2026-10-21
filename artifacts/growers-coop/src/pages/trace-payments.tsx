@@ -10,6 +10,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { can, dt } from "@/lib/trace";
 import { DeliveryValueEditor } from "@/components/delivery-value";
+import { PaymentDisputePanel } from "@/components/payment-dispute";
 import { DELIVERY_VALUE_NOTE } from "@/lib/delivery-value";
 import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls, GradeDisplay, GradeHelper, GRADE_HELPER, gradeText } from "@/components/trace-ui";
 
@@ -127,8 +128,8 @@ export default function Payments() {
                 {rows.map((g) => {
                   const disputed = g.status === "disputed";
                   return (
-                    <tr key={g.id} onClick={() => nav(`/payments/${g.id}`)} className={`cursor-pointer align-top transition hover:bg-accent/40 ${disputed ? "bg-destructive/[0.06]" : ""}`} data-testid={`row-grower-${g.id}`}>
-                      <td className="px-3 py-2.5"><Link href={`/payments/${g.id}`} className="font-medium text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{g.name}</Link>
+                    <tr key={g.id} onClick={() => nav(`/payments/${g.id}?season=${encodeURIComponent(r.season)}`)} className={`cursor-pointer align-top transition hover:bg-accent/40 ${disputed ? "bg-destructive/[0.06]" : ""}`} data-testid={`row-grower-${g.id}`}>
+                      <td className="px-3 py-2.5"><Link href={`/payments/${g.id}?season=${encodeURIComponent(r.season)}`} className="font-medium text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{g.name}</Link>
                         <div className="text-xs text-muted-foreground">{g.village ?? ""}</div>
                         <div className="mt-1 flex flex-wrap gap-1">
                           {g.incomplete && <span className="rounded bg-[hsl(48_90%_88%)] px-1.5 py-0.5 text-[11px] text-[hsl(35_70%_25%)]">سجلات غير مكتملة</span>}
@@ -140,7 +141,7 @@ export default function Payments() {
                       <td className="num px-3 py-2.5">{g.differenceKg == null ? "—" : `${fmt(g.differenceKg)} كغ`}<div className="mt-1 min-w-32 text-xs text-muted-foreground">{diffText(g)}</div></td>
                       <td className="num px-3 py-2.5 font-semibold">{ils(g.amountIls)}</td>
                       {SHOW_DERIVED_RATE && <td className="num px-3 py-2.5 text-xs text-muted-foreground">{rate(g.impliedRate)}</td>}
-                      <td className="px-3 py-2.5"><StatusPill s={g.status} />{disputed && g.disputeNotes && <div className="mt-1 max-w-[16rem] text-xs text-destructive">{g.disputeNotes}</div>}</td>
+                      <td className="px-3 py-2.5">{disputed ? <Link href={`/payments/${g.id}?season=${encodeURIComponent(r.season)}#payment-dispute`} className="inline-block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={e => e.stopPropagation()} aria-label={`فتح اعتراض دفعة ${g.name}`} data-testid={`link-dispute-${g.id}`}><StatusPill s={g.status} /></Link> : <StatusPill s={g.status} />}{disputed && g.disputeNotes && <div className="mt-1 max-w-[16rem] text-xs text-destructive">{g.disputeNotes}</div>}</td>
                     </tr>);
                 })}
               </Table>}
@@ -207,13 +208,14 @@ function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsRep
 export function PaymentDetail() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const [season, setSeason] = useState("");
+  const search = useSearch();
+  const [season, setSeason] = useState(() => new URLSearchParams(search).get("season") ?? "");
   const q = useReport(season);
   const r = q.data;
   const g = r?.growers.find((x) => String(x.id) === id);
   const canFill = can(user, "evaluation", "deliveries.edit");
   const [printedAt, setPrintedAt] = useState(() => new Date().toLocaleString("en-GB"));
-  const focusId = new URLSearchParams(useSearch()).get("delivery");
+  const focusId = new URLSearchParams(search).get("delivery");
   const loaded = !!g;
   useEffect(() => {
     if (!focusId || !loaded) return;
@@ -253,13 +255,12 @@ export function PaymentDetail() {
           </div>}
           {g.incomplete && <div className="rounded-lg bg-[hsl(48_90%_90%)] p-3 text-sm text-[hsl(35_70%_25%)]"><b>سجلات غير مكتملة.</b> بعض تسليمات هذا المزارع تنقصها بيانات.</div>}
           {(g.paymentReview || missing.length > 0) && <div className="flex gap-2 rounded-lg bg-[hsl(36_60%_93%)] p-3 text-sm text-[hsl(30_60%_28%)]"><AlertTriangle className="mt-0.5 size-4 shrink-0" />قد تحتاج الدفعة إلى مراجعة. استكمال درجات الجودة لا يغيّر المبلغ الرسمي تلقائياً.</div>}
-          {g.status === "disputed" || g.disputeFlag ? <div className="rounded-lg bg-destructive/[0.07] p-3 text-sm text-destructive"><b>متنازع عليها.</b> {g.disputeNotes ?? "لا ملاحظات مسجلة."}</div>
-            : g.disputeNotes ? <div className="rounded-lg bg-muted p-3 text-sm">{g.disputeNotes}</div> : null}
 
           <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {[["الوزن الإجمالي", kgv(g.grossWeightKg)], ["الحصة الرسمية", kgv(g.shareKg)], ["الفرق", g.differenceKg == null ? "—" : `${fmt(g.differenceKg)} كغ`], ["المبلغ الرسمي", ils(g.amountIls)]].map(([k, v]) => (
               <div key={k} className="rounded-lg bg-muted/60 p-3"><div className="text-xs text-muted-foreground">{k}</div><div className="num font-display text-lg">{v}</div></div>))}
           </section>
+          {g.paymentId != null ? <PaymentDisputePanel key={g.paymentId} paymentId={g.paymentId} /> : <p className="text-sm text-muted-foreground">لا توجد دفعة رسمية مسجلة لهذا المزارع في الموسم؛ لا يمكن تسجيل اعتراض قبل وجود دفعة.</p>}
           <p className="text-sm text-muted-foreground">{diffText(g)}{SHOW_DERIVED_RATE && <> السعر الضمني {rate(g.impliedRate)} — للعلم فقط وليس قاعدة تسعير.</>}</p>
           <div><div className="mb-1 text-xs text-muted-foreground">توزيع درجات الجودة</div><Breakdown g={g} /><GradeHelper className="mt-1" /></div>
 

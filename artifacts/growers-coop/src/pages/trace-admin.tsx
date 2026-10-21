@@ -255,6 +255,7 @@ export function Staff() {
 
 /* ---------- audit ---------- */
 const accountAction: Record<string, string> = {
+  "payment.dispute.open": "تسجيل اعتراض على دفعة", "payment.dispute.close": "إغلاق اعتراض على دفعة",
   setDeliveryValue: "تسجيل أو تعديل قيمة التسليم",
   completeDeliveryGrade: "استكمال درجة الجودة",
   "employee.create": "إنشاء موظف", "employee.update": "تعديل موظف", "employee.reset": "إعادة تعيين كلمة المرور", "employee.disable": "تعطيل حساب", "employee.enable": "تفعيل حساب",
@@ -265,7 +266,7 @@ const show = (v: unknown) => v == null ? "—" : Array.isArray(v) ? v.join("، "
 function Diff({ e }: { e: AccountAuditEvent }) {
   const keys = Array.from(new Set([...Object.keys(e.before ?? {}), ...Object.keys(e.after ?? {})]));
   const gradeKeys = new Set(["grade","recordedGrade","legacyGrade"]);
-  const fieldLabels: Record<string, string> = { deliveryValueIls: "قيمة التسليم (شيكل)", reason: "سبب التعديل" };
+  const fieldLabels: Record<string, string> = { deliveryValueIls: "قيمة التسليم (شيكل)", reason: "السبب", disputeFlag: "اعتراض مفتوح", disputeNotes: "سبب الاعتراض" };
   if (!keys.length) return null;
   return (
     <div className="mt-2 overflow-x-auto rounded-md border text-xs">

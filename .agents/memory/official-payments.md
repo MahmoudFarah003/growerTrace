@@ -20,6 +20,12 @@ The user approved a narrow exception: an optional, manually entered ILS value fo
 
 **How to apply:** Show gross delivered weight, official share and their neutral difference; where share is lower, state that the reason is not recorded. amount_ils / calculated_share_kg is informational only; guard zero or missing share. Dispute flag overrides status; otherwise paid_date present means paid, absent means unpaid.
 
+Payment objections are explicit staff decisions, not an automatic consequence of missing grades or weight/share differences. The user approved opening and closing objections inside the grower's payment detail, restricted to finance/admin, with mandatory reason, confirmation, and immutable actor/time/before/after history. Main-table dispute badges link to that detail instead of providing quick close controls.
+
+**Why:** The user wants controlled review of an actual objection, not an inferred financial error or accidental closure. Closing an objection does not mark the payment as paid.
+
+**How to apply:** Change only dispute state/notes; preserve official amount/share/paid date and historical reasons. Existing imported objections lack documented original actor/time; never manufacture attribution. After closing, derive paid/unpaid only from paid_date.
+
 The board dashboard's payment-duration metric is the average of paid_date minus each grower's LAST delivery date, considering paid payments only. Show unpaid payment count separately. Never add a previous-season comparison without actual previous-season data.
 
 **Why:** The user explicitly specified the last delivery, not the first or average delivery date, and the dataset contains only one season.

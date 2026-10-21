@@ -11,6 +11,8 @@ import type { OfficialReportGrowerStatus } from './officialReportGrowerStatus';
 
 export interface OfficialReportGrower {
   id: number;
+  /** @nullable */
+  paymentId: number | null;
   name: string;
   /** @nullable */
   village: string | null;

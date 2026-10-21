@@ -6,9 +6,36 @@ import { sameOrigin } from "../lib/auth";
 import { effectivePermissions } from "../lib/permissions";
 import { DomainError } from "../lib/trace-domain";
 import { readOfficialPayments, completeAbsentGrade } from "../lib/official-payments";
+import { paymentDisputeTransaction, parsePaymentDisputeInput } from "../lib/payment-disputes";
 
 const router = Router();
 router.use("/growertrace", requireAuth, sameOrigin);
+router.route("/growertrace/payments/:id/dispute")
+  .get(async (req, res) => {
+    let c;
+    try {
+      c = await pool.connect();
+      const result = await paymentDisputeTransaction(c, req.user!, Number(req.params.id));
+      res.set("Cache-Control", "no-store").json(result);
+    } catch (e) {
+      if (!(e instanceof DomainError)) req.log.error({ err: e }, "Payment dispute read failed");
+      res.status(e instanceof DomainError ? e.status : 500).json({ error: e instanceof DomainError ? e.message : "تعذر تحميل سجل الاعتراض. أعد المحاولة." });
+    } finally { c?.release(); }
+  })
+  .post(async (req, res) => {
+    let c;
+    try {
+      if (!req.is("application/json")) throw new DomainError("صيغة الطلب غير صالحة");
+      // Parse before connecting, and never treat an absent POST body as a GET.
+      const input = parsePaymentDisputeInput(req.body);
+      c = await pool.connect();
+      const result = await paymentDisputeTransaction(c, req.user!, Number(req.params.id), input);
+      res.set("Cache-Control", "no-store").json(result);
+    } catch (e) {
+      if (!(e instanceof DomainError)) req.log.error({ err: e }, "Payment dispute update failed");
+      res.status(e instanceof DomainError ? e.status : 500).json({ error: e instanceof DomainError ? e.message : "تعذر حفظ الاعتراض. لم يتم تأكيد الحفظ؛ أعد المحاولة بنفس الطلب." });
+    } finally { c?.release(); }
+  });
 router.get("/growertrace/payments-report", requirePermission("read"), requirePermission("finance"), async (req,res) => {
   const c = await pool.connect();
   try {

@@ -187,8 +187,8 @@ test("persistence changes only manual column on old/assessed rows, scoped by ten
 test("official report returns real manual column per delivery without summing or changing official seasonal amounts", async () => {
   const {c,queries} = client(sql => {
     if (sql.includes("SELECT DISTINCT season")) return [{season:"2026"}];
-    if (sql.includes("FROM growers")) return [{grower_id:1,grower_name:"Grower",village:null}];
-    if (sql.includes("FROM payments")) return [{grower_id:1,calculated_share_kg:"90.00",amount_ils:"1234.56",paid_date:null,dispute_flag:false,dispute_notes:null}];
+    if (sql.includes("FROM growers")) return [{grower_id:1,grower_name:"Grower",village:null},{grower_id:2,grower_name:"Unrecorded",village:null}];
+    if (sql.includes("FROM payments")) return [{payment_id:731,grower_id:1,calculated_share_kg:"90.00",amount_ils:"1234.56",paid_date:null,dispute_flag:false,dispute_notes:null}];
     if (sql.includes("SELECT d.delivery_id")) return [null,"0.00","9999999999.99"].map((value,i) => ({
       delivery_id:i+1,grower_id:1,delivery_date:"2026-10-20",gross_weight_kg:"100.00",delivery_value_ils:value,
       grade:"A",grader_name:"Grader",notes:null,legible:true,unshipped:true,
@@ -198,6 +198,8 @@ test("official report returns real manual column per delivery without summing or
     throw new Error(`Unexpected query: ${sql}`);
   });
   const report = GetOfficialPaymentsReportResponse.parse(await readOfficialPayments(c,42));
+  assert.equal(report.growers[0].paymentId,731,"Use real payment_id, not grower_id");
+  assert.equal(report.growers[1].paymentId,null,"No synthetic payment ID for unrecorded grower");
   assert.deepEqual(report.growers[0].deliveries.map(d=>d.deliveryValueIls),[null,0,9999999999.99]);
   assert.equal(report.growers[0].amountIls,1234.56);
   assert.equal(report.growers[0].shareKg,90);
