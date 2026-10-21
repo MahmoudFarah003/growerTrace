@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearch, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, Printer, AlertTriangle, ArrowRight, FileWarning, Ship, Info } from "lucide-react";
 import {
   useGetOfficialPaymentsReport, getGetOfficialPaymentsReportQueryKey, useCompleteMissingDeliveryGrade,
-  getGetTraceStateQueryKey, getGetTraceSummaryQueryKey,
+  getGetTraceStateQueryKey, getGetTraceSummaryQueryKey, getGetTraceabilityReportQueryKey,
   type OfficialPaymentsReport, type OfficialReportGrower, type OfficialReportDelivery,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
@@ -183,6 +183,7 @@ function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsRep
         qc.invalidateQueries({ queryKey: [getGetOfficialPaymentsReportQueryKey()[0]] }),
         qc.invalidateQueries({ queryKey: getGetTraceStateQueryKey() }),
         qc.invalidateQueries({ queryKey: getGetTraceSummaryQueryKey() }),
+        qc.invalidateQueries({ queryKey: getGetTraceabilityReportQueryKey() }),
       ]);
     } catch (e) { setErr(errMsg(e)); }
   }
@@ -207,10 +208,18 @@ export function PaymentDetail() {
   const g = r?.growers.find((x) => String(x.id) === id);
   const canFill = can(user, "evaluation", "deliveries.edit");
   const [printedAt, setPrintedAt] = useState(() => new Date().toLocaleString("en-GB"));
+  const focusId = new URLSearchParams(useSearch()).get("delivery");
+  const loaded = !!g;
+  useEffect(() => {
+    if (!focusId || !loaded) return;
+    const el = document.getElementById(`review-delivery-${focusId}`) ?? document.getElementById(`delivery-${focusId}`);
+    if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
+  }, [focusId, loaded]);
 
   if (q.isLoading) return <Skeleton />;
   if (q.isError || !r) return <ReportError error={q.error} onRetry={() => q.refetch()} />;
   const missing = g?.deliveries.filter((d) => d.grade == null) ?? [];
+  const focused = focusId ? g?.deliveries.find((d) => String(d.id) === focusId) : undefined;
 
   return (
     <div>
@@ -231,6 +240,12 @@ export function PaymentDetail() {
               <div className="mt-1">نطاق التسليمات: <RangeLine r={r} /></div><div className="print-only num mt-1">طُبع: {printedAt}</div></div>
           </header>
 
+          {focusId && <div className="no-print rounded-lg border border-primary/25 bg-accent/50 p-3 text-sm" data-testid="trace-focus-note">
+            {!focused ? <>التسليم #{focusId} غير موجود في كشف هذا المزارع لموسم {r.season}. جرّب موسماً آخر.</>
+              : focused.grade == null ? <>استكمال سجل التسليم #{focused.id} من قسم «تسليمات تحتاج مراجعة» أدناه.{focused.legible !== true && " ملاحظة: هذا الإجراء لا يغيّر حالة مقروئية السجل الورقي؛ سيبقى السجل غير مكتمل للتتبع ما لم تكن المقروئية مسجلة."}</>
+              : focused.legible !== true ? <>الدرجة مسجلة للتسليم #{focused.id}، لكن السجل الورقي {focused.legible === false ? "غير مقروء" : "مقروئيته غير مسجلة"}. هذا المسار لا يغيّر المقروئية، لذا يبقى سجل التتبع غير مكتمل.</>
+              : <>التسليم #{focused.id} مسجّل بدرجة ومقيّم؛ لا حاجة لاستكمال من هنا.</>}
+          </div>}
           {g.incomplete && <div className="rounded-lg bg-[hsl(48_90%_90%)] p-3 text-sm text-[hsl(35_70%_25%)]"><b>سجلات غير مكتملة.</b> بعض تسليمات هذا المزارع تنقصها بيانات.</div>}
           {(g.paymentReview || missing.length > 0) && <div className="flex gap-2 rounded-lg bg-[hsl(36_60%_93%)] p-3 text-sm text-[hsl(30_60%_28%)]"><AlertTriangle className="mt-0.5 size-4 shrink-0" />قد تحتاج الدفعة إلى مراجعة. استكمال الدرجات لا يغيّر المبلغ الرسمي تلقائياً.</div>}
           {g.status === "disputed" || g.disputeFlag ? <div className="rounded-lg bg-destructive/[0.07] p-3 text-sm text-destructive"><b>متنازع عليها.</b> {g.disputeNotes ?? "لا ملاحظات مسجلة."}</div>
@@ -247,14 +262,14 @@ export function PaymentDetail() {
             <section className="rounded-xl border border-[hsl(45_80%_70%)] bg-[hsl(48_90%_94%)] p-4">
               <h2 className="font-display text-base text-[hsl(35_70%_25%)]">تسليمات تحتاج مراجعة ({missing.length})</h2>
               <ul className="mt-2 space-y-3">{missing.map((d) => (
-                <li key={d.id} className="text-sm"><span className="num">#{d.id} · {d.date ?? "تاريخ غير مسجل"} · {kgv(d.weightKg)}</span> — الدرجة غير مسجلة{d.notes ? ` — ${d.notes}` : ""}
+                <li key={d.id} id={`review-delivery-${d.id}`} tabIndex={-1} className="text-sm"><span className="num">#{d.id} · {d.date ?? "تاريخ غير مسجل"} · {kgv(d.weightKg)}</span> — الدرجة غير مسجلة{d.notes ? ` — ${d.notes}` : ""}
                   {canFill ? <GradeFill d={d} r={r} /> : <div className="no-print text-xs text-muted-foreground">استكمال الدرجة يتطلب صلاحية التقييم أو تعديل التسليمات.</div>}</li>))}</ul>
             </section>)}
 
           <section><h2 className="font-display mb-2 text-base">جميع التسليمات المصدر ({g.deliveries.length})</h2>
             <Table head={["الرقم", "التاريخ", "الوزن", "الدرجة", "المقيّم", "ملاحظات", "الشحن"]}>
               {g.deliveries.map((d) => (
-                <tr key={d.id} className={`align-top ${d.grade == null ? "bg-[hsl(48_90%_94%)]" : ""}`} data-testid={`row-delivery-${d.id}`}>
+                <tr key={d.id} id={`delivery-${d.id}`} tabIndex={-1} className={`align-top outline-none ${String(d.id) === focusId ? "ring-2 ring-inset ring-primary" : ""} ${d.grade == null ? "bg-[hsl(48_90%_94%)]" : ""}`} data-testid={`row-delivery-${d.id}`}>
                   <td className="num px-3 py-2">#{d.id}</td><td className="num px-3 py-2">{d.date ?? "غير مسجل"}</td><td className="num px-3 py-2">{kgv(d.weightKg)}</td>
                   <td className="px-3 py-2">{d.grade ?? <span className="text-[hsl(35_70%_30%)]">غير مسجلة</span>}
                     {d.gradeCompletedAt && <div className="num text-[11px] text-muted-foreground">استُكملت {dt(d.gradeCompletedAt)}{d.gradeRecordedBy ? ` — ${d.gradeRecordedBy}` : ""}</div>}</td>

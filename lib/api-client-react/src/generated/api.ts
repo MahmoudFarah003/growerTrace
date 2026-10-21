@@ -43,6 +43,7 @@ import type {
   PasswordLoginRequest,
   TraceCommand,
   TraceState,
+  TraceabilityReport,
   UpdateCooperativeRequest,
   UpdateEmployeeRequest
 } from './api.schemas';
@@ -73,6 +74,77 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetTraceabilityReportUrl = () => {
+
+
+
+
+  return `/api/growertrace/traceability-report`
+}
+
+export const getTraceabilityReport = async ( options?: Parameters<typeof customFetch>[1]): Promise<TraceabilityReport> => {
+
+  return customFetch<TraceabilityReport>(getGetTraceabilityReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTraceabilityReportQueryKey = () => {
+    return [
+    `/api/growertrace/traceability-report`
+    ] as const;
+    }
+
+
+export const getGetTraceabilityReportQueryOptions = <TData = Awaited<ReturnType<typeof getTraceabilityReport>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTraceabilityReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTraceabilityReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTraceabilityReport>>> = ({ signal }) => getTraceabilityReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTraceabilityReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTraceabilityReportQueryResult = NonNullable<Awaited<ReturnType<typeof getTraceabilityReport>>>
+export type GetTraceabilityReportQueryError = ErrorType<unknown>
+
+
+
+export function useGetTraceabilityReport<TData = Awaited<ReturnType<typeof getTraceabilityReport>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTraceabilityReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTraceabilityReportQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetOfficialPaymentsReportUrl = (params?: GetOfficialPaymentsReportParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -82,7 +82,7 @@ function AnonGate() {
 function Shell({ children }: { children: ReactNode }) {
   const { user, logout, loggingOut } = useAuth();
   const [loc] = useLocation();
-  const independentReport = loc === "/" || loc === "/payments" || loc.startsWith("/payments/");
+  const independentReport = loc === "/" || loc === "/shipments" || loc === "/payments" || loc.startsWith("/payments/");
   const q = useGetTraceState({ query: { queryKey: getGetTraceStateQueryKey(), enabled: !independentReport, refetchInterval: independentReport ? false : 30000, retry: false } });
   const [open, setOpen] = useState(false);
   const tools = toolNav.filter((n) => !n.perm || can(user, ...n.perm));

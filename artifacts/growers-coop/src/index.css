@@ -422,3 +422,15 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;op
   @page { size: A4; margin: 12mm; }
 }
 .print-only { display: none; }
+
+@media print {
+  @page traceability { size: A4 landscape; margin: 12mm; }
+  .trace-report { page: traceability; }
+  .trace-report table { min-width: 0 !important; table-layout: fixed; }
+  .trace-report td, .trace-report th { padding: 5px !important; overflow-wrap: anywhere; }
+}
+
+.trace-progress { appearance: none; -webkit-appearance: none; background: hsl(var(--muted)); border: 0; }
+.trace-progress::-webkit-progress-bar { background: hsl(var(--muted)); border-radius: 9999px; }
+.trace-progress::-webkit-progress-value { background: hsl(var(--primary)); border-radius: 9999px; }
+.trace-progress::-moz-progress-bar { background: hsl(var(--primary)); border-radius: 9999px; }

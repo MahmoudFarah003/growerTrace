@@ -8,6 +8,53 @@
 import * as zod from 'zod';
 
 
+export const GetTraceabilityReportResponse = zod.object({
+  "cooperativeName": zod.string(),
+  "generatedAt": zod.string(),
+  "generationMs": zod.number(),
+  "shipments": zod.array(zod.object({
+  "id": zod.number().int(),
+  "date": zod.string().nullable(),
+  "buyerName": zod.string().nullable(),
+  "buyerCountry": zod.string().nullable(),
+  "contractStatus": zod.string().nullable(),
+  "destination": zod.string().nullable(),
+  "certificationRequired": zod.boolean().nullable(),
+  "reportedWeightKg": zod.number().nullable(),
+  "linkedWeightKg": zod.number().nullable(),
+  "completeCount": zod.number().int(),
+  "deliveryCount": zod.number().int(),
+  "completenessPercent": zod.number(),
+  "ready": zod.boolean(),
+  "deliveries": zod.array(zod.object({
+  "id": zod.number().int(),
+  "growerId": zod.number().int().nullable(),
+  "growerName": zod.string().nullable(),
+  "village": zod.string().nullable(),
+  "date": zod.string().nullable(),
+  "weightKg": zod.number().nullable(),
+  "grade": zod.string().nullable(),
+  "graderName": zod.string().nullable(),
+  "legible": zod.boolean().nullable(),
+  "notes": zod.string().nullable(),
+  "complete": zod.boolean(),
+  "reasons": zod.array(zod.string())
+})),
+  "growerTotals": zod.array(zod.object({
+  "growerId": zod.number().int().nullable(),
+  "growerName": zod.string().nullable(),
+  "count": zod.number().int(),
+  "weightKg": zod.number().nullable()
+})),
+  "gradeTotals": zod.array(zod.object({
+  "grade": zod.string().nullable(),
+  "count": zod.number().int(),
+  "weightKg": zod.number().nullable()
+}))
+}))
+})
+
+
 export const GetOfficialPaymentsReportQueryParams = zod.object({
   "season": zod.coerce.string().optional()
 })

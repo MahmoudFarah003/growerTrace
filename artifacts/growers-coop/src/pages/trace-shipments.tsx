@@ -33,6 +33,7 @@ export function Shipments() {
 
   return (
     <div>
+      <Link href="/shipments" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowRight className="size-4" />التتبع</Link>
       <PageHead kicker="الأثر حتى المشتري" title="الشحنات" sub="تُبنى من الوزن المقبول المتبقي في التوريدات المعتمدة فقط." />
       {allowed && (
         <Panel title="شحنة جديدة" className="mb-6">
@@ -88,7 +89,7 @@ export function ShipmentDetail() {
 
   return (
     <div>
-      <Link href="/shipments" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowRight className="size-4" />الشحنات</Link>
+      <Link href="/shipments/manage" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowRight className="size-4" />الشحنات</Link>
       <PageHead kicker={`${known(sh.destination)} · ${known(sh.date)}`} title={`شحنة ${sh.number} إلى ${buyerName(s, sh)}`} sub={legacy ? "سجل تاريخي من الجداول القديمة — للقراءة فقط." : `أنشأها ${sh.actor} في ${dt(sh.at)}`}
         action={can(s.currentUser, "export") && <a href={`/api/growertrace/exports/shipment/${sh.id}`} download className="inline-flex h-10 items-center gap-2 rounded-md border border-primary/25 px-4 text-sm font-medium text-primary hover:bg-accent" data-testid="link-download-shipment"><Download className="size-4" />ملف المشتري CSV</a>} />
       <div className="mb-6 grid gap-6 md:grid-cols-2">

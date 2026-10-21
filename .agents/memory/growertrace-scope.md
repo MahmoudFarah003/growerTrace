@@ -22,7 +22,13 @@ The user confirmed GrowerTrace as the primary visible brand, with "تعاوني�
 
 **How to apply:** Use this hierarchy in future branded interface surfaces.
 
-The user requires a traceability file for every export shipment. When creating a shipment, an employee links the deliveries included in it. The system derives associated growers, delivery dates, weights, and grades, and provides a downloadable file for the buyer. The download format remains unspecified.
+The user requires a traceability file for every export shipment, grounded in linked deliveries. Exports are PDF and Excel-compatible CSV with Arabic/English headings, the cooperative name, buyer and shipment details, and actual generation timestamp.
+
+A complete traceability delivery requires grower_id, delivery_date, gross_weight_kg, a nonmissing grade, grader_name, and legible explicitly true. Every linked delivery must pass before the shipment is labelled “جاهز للتدقيق”; this label is record readiness, not issued certification.
+
+**Why:** The user explicitly distinguished complete, legible provenance from merely having a grade or a shipment marked certification_required.
+
+**How to apply:** Show all incomplete rows and reasons. Reuse audited missing-grade completion, but never silently set legible=true or imply that filling a grade alone resolves unreadable records. Display both shipment reported weight and linked gross-weight sum neutrally.
 
 **Why:** Shipment provenance must be grounded in original delivery records rather than re-entered or disconnected buyer documentation.
 

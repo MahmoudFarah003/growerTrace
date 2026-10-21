@@ -1,0 +1,16 @@
+Build the "التتبع" (Traceability) screen using shipments, shipment_deliveries, deliveries, growers, buyer_crm. Same rules as before: no new tables/columns unless I approve, no invented data, Arabic RTL UI.
+
+Real data facts to respect:
+- shipments has: shipment_id, ship_date, buyer_id, destination_country, total_weight_kg, certification_required. Join buyer_crm on buyer_id for buyer_name, country, contract_status.
+- shipment_deliveries links shipment_id → delivery_id. 5 shipments exist.
+- A delivery's traceability record is "complete" only if: grower_id, delivery_date, gross_weight_kg, grade (not null), grader_name are filled AND legible = true.
+
+Screen:
+1. Shipment dropdown: "شحنة #id – buyer_name – country – ship_date". Show a badge "تتطلب شهادة" when certification_required is true.
+2. Report for the selected shipment: table of every delivery in it (delivery_id, grower name, village, delivery_date, gross_weight_kg, grade, grader, legible/notes) plus totals per grower and per grade.
+3. Completeness indicator: "X من Y تسليمات مكتملة" with a progress bar. Incomplete rows highlighted yellow with the reason (missing grade / illegible, with the notes text). Status banner: green "جاهز للتدقيق" only if 100% complete, otherwise red/orange "سجل التتبع غير مكتمل – لا يستوفي متطلبات الشهادة".
+4. Show shipments.total_weight_kg next to the sum of the deliveries' weights, side by side, as information (they do not match in the data; don't call it an error).
+5. A summary table of all 5 shipments with completeness % and certification flag, so staff can see at a glance which ones are ready.
+6. Buttons: "تصدير PDF" and "تصدير Excel/CSV". Clean professional layout with Arabic + English headings, suitable to hand to a European buyer. Include co-op name, shipment info, buyer, generation date and time.
+7. Show "تم إنشاء التقرير خلال X ثانية" using the real generation time.
+8. For incomplete deliveries, a link "استكمال السجل" that opens the existing grade-completion flow from the Payments screen (reuse it; it already logs to the audit table).

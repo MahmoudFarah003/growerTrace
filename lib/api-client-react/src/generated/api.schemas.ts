@@ -5,6 +5,82 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface TraceabilityDelivery {
+  id: number;
+  /** @nullable */
+  growerId: number | null;
+  /** @nullable */
+  growerName: string | null;
+  /** @nullable */
+  village: string | null;
+  /** @nullable */
+  date: string | null;
+  /** @nullable */
+  weightKg: number | null;
+  /** @nullable */
+  grade: string | null;
+  /** @nullable */
+  graderName: string | null;
+  /** @nullable */
+  legible: boolean | null;
+  /** @nullable */
+  notes: string | null;
+  complete: boolean;
+  reasons: string[];
+}
+
+export type TraceabilityShipmentGrowerTotalsItem = {
+  /** @nullable */
+  growerId: number | null;
+  /** @nullable */
+  growerName: string | null;
+  count: number;
+  /** @nullable */
+  weightKg: number | null;
+};
+
+export type TraceabilityShipmentGradeTotalsItem = {
+  /** @nullable */
+  grade: string | null;
+  count: number;
+  /** @nullable */
+  weightKg: number | null;
+};
+
+export interface TraceabilityShipment {
+  id: number;
+  /** @nullable */
+  date: string | null;
+  /** @nullable */
+  buyerName: string | null;
+  /** @nullable */
+  buyerCountry: string | null;
+  /** @nullable */
+  contractStatus: string | null;
+  /** @nullable */
+  destination: string | null;
+  /** @nullable */
+  certificationRequired: boolean | null;
+  /** @nullable */
+  reportedWeightKg: number | null;
+  /** @nullable */
+  linkedWeightKg: number | null;
+  completeCount: number;
+  deliveryCount: number;
+  completenessPercent: number;
+  ready: boolean;
+  deliveries: TraceabilityDelivery[];
+  growerTotals: TraceabilityShipmentGrowerTotalsItem[];
+  gradeTotals: TraceabilityShipmentGradeTotalsItem[];
+}
+
+export interface TraceabilityReport {
+  cooperativeName: string;
+  generatedAt: string;
+  generationMs: number;
+  shipments: TraceabilityShipment[];
+}
+
 export interface MissingGradeInput {
   /**
      * @minLength 1

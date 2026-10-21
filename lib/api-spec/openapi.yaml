@@ -15,6 +15,15 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /growertrace/traceability-report:
+    get:
+      operationId: getTraceabilityReport
+      responses:
+        '200':
+          description: Source-backed shipment provenance and completeness
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TraceabilityReport'}
   /growertrace/payments-report:
     get:
       operationId: getOfficialPaymentsReport
@@ -405,6 +414,67 @@ components:
       schema:
         type: string
   schemas:
+    TraceabilityDelivery:
+      type: object
+      required: [id, growerId, growerName, village, date, weightKg, grade, graderName, legible, notes, complete, reasons]
+      properties:
+        id: {type: integer}
+        growerId: {type: [integer, "null"]}
+        growerName: {type: [string, "null"]}
+        village: {type: [string, "null"]}
+        date: {type: [string, "null"]}
+        weightKg: {type: [number, "null"]}
+        grade: {type: [string, "null"]}
+        graderName: {type: [string, "null"]}
+        legible: {type: [boolean, "null"]}
+        notes: {type: [string, "null"]}
+        complete: {type: boolean}
+        reasons: {type: array, items: {type: string}}
+    TraceabilityShipment:
+      type: object
+      required: [id, date, buyerName, buyerCountry, contractStatus, destination, certificationRequired, reportedWeightKg, linkedWeightKg, completeCount, deliveryCount, completenessPercent, ready, deliveries, growerTotals, gradeTotals]
+      properties:
+        id: {type: integer}
+        date: {type: [string, "null"]}
+        buyerName: {type: [string, "null"]}
+        buyerCountry: {type: [string, "null"]}
+        contractStatus: {type: [string, "null"]}
+        destination: {type: [string, "null"]}
+        certificationRequired: {type: [boolean, "null"]}
+        reportedWeightKg: {type: [number, "null"]}
+        linkedWeightKg: {type: [number, "null"]}
+        completeCount: {type: integer}
+        deliveryCount: {type: integer}
+        completenessPercent: {type: number}
+        ready: {type: boolean}
+        deliveries: {type: array, items: {$ref: '#/components/schemas/TraceabilityDelivery'}}
+        growerTotals:
+          type: array
+          items:
+            type: object
+            required: [growerId, growerName, count, weightKg]
+            properties:
+              growerId: {type: [integer, "null"]}
+              growerName: {type: [string, "null"]}
+              count: {type: integer}
+              weightKg: {type: [number, "null"]}
+        gradeTotals:
+          type: array
+          items:
+            type: object
+            required: [grade, count, weightKg]
+            properties:
+              grade: {type: [string, "null"]}
+              count: {type: integer}
+              weightKg: {type: [number, "null"]}
+    TraceabilityReport:
+      type: object
+      required: [cooperativeName, generatedAt, generationMs, shipments]
+      properties:
+        cooperativeName: {type: string}
+        generatedAt: {type: string}
+        generationMs: {type: number}
+        shipments: {type: array, items: {$ref: '#/components/schemas/TraceabilityShipment'}}
     MissingGradeInput:
       type: object
       required: [grade, graderName]
