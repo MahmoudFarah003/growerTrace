@@ -633,6 +633,11 @@ components:
         legacyGrade: {type: string}
         legacyGrader: {type: string}
         legacyNotes: {type: string}
+        recordedGrade: {type: string}
+        intakeReference: {type: string}
+        graderName: {type: string}
+        receivedAt: {type: string}
+        notes: {type: string}
         legible: {type: boolean}
     Price:
       type: object

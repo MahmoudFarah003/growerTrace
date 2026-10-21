@@ -402,3 +402,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;op
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .rise{animation:rise .45s cubic-bezier(.2,.7,.2,1) both}
 .seed-dots{background-image:radial-gradient(hsl(var(--primary)/.12) 1.2px,transparent 1.3px);background-size:14px 14px}
+
+@media print {
+  body * { visibility: hidden !important; }
+  .print-receipt, .print-receipt * { visibility: visible !important; }
+  .print-receipt { position: absolute; inset: 0; margin: 0; box-shadow: none !important; border: 0 !important; }
+  .no-print { display: none !important; }
+}

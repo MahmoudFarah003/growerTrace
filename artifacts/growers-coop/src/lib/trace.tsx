@@ -55,7 +55,7 @@ export const linesTotal = (sh: XShipment) => sh.lines.some((l) => l.allocationUn
 /** accepted weight; 0 only for current-workflow deliveries with evaluations (legacy never counted) */
 export const accepted = (d: XDelivery) => !isLegacy(d) && d.evaluations.length ? d.evaluations[d.evaluations.length - 1].acceptedWeight : 0;
 export const hasAccepted = (d: XDelivery) => !isLegacy(d) && d.evaluations.length > 0;
-export const lastGrade = (d: XDelivery) => d.evaluations.length ? d.evaluations[d.evaluations.length - 1].grade : (d.legacyGrade ?? "");
+export const lastGrade = (d: XDelivery) => d.evaluations.length ? d.evaluations[d.evaluations.length - 1].grade : (d.recordedGrade || d.legacyGrade || "");
 
 export function allocated(s: XState, deliveryId: string) {
   let t = 0;
@@ -76,7 +76,7 @@ export function ledger(s: XState, growerId: string) {
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export type Action = TraceCommandAction;
-type Ctx = { state: XState; refetch: () => void; run: (action: Action, payload: Record<string, unknown>) => Promise<boolean>; pending: boolean };
+type Ctx = { state: XState; refetch: () => void; run: (action: Action, payload: Record<string, unknown>) => Promise<TraceState | false>; pending: boolean };
 const C = createContext(null as unknown as Ctx);
 export const useTrace = () => useContext(C);
 
@@ -103,7 +103,7 @@ export function TraceProvider({ state, refetch, children }: { state: TraceState;
       retryRequest.current = null;
       await qc.invalidateQueries({ queryKey: getGetTraceStateQueryKey() });
       toast({ title: "تم الحفظ", description: actionLabel[action] });
-      return true;
+      return updated;
     } catch (e) {
       const err = e as { status?: number; message?: string; data?: { error?: string; message?: string } };
       if (err.status && err.status < 500) retryRequest.current = null;

@@ -20,13 +20,36 @@ const kg = z.number().finite().positive().max(1e7).refine(n => Math.abs(n * 1000
 const amount = z.number().finite().positive().max(1e9).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "المبلغ حتى منزلتين عشريتين");
 const currency = z.enum(["JOD", "USD", "ILS", "EUR"]);
 const optionalText = z.string().trim().max(500).default("");
+const intakeFields = {
+  growerId: text,
+  crop: optionalText,
+  weight: kg.max(99999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "وزن الاستلام حتى منزلتين عشريتين"),
+  date: day,
+  recordedGrade: text.optional(),
+  intakeReference: z.uuid().optional(),
+  graderName: text.optional(),
+  receivedAt: z.iso.datetime({ offset: true }).optional(),
+  notes: optionalText,
+};
+function validateRecordedIntake(s: Ledger, p: z.infer<typeof schemas.addDelivery>, now: string) {
+  if (p.recordedGrade !== undefined || p.graderName !== undefined || p.receivedAt !== undefined) {
+    if (!p.recordedGrade || !p.graderName || !p.receivedAt) throw new DomainError("اختر الدرجة والمقيّم وحدد تاريخ ووقت الاستلام");
+    const grades = new Set(s.deliveries.flatMap(d => [d.recordedGrade, d.legacyGrade, ...d.evaluations.map(e => e.grade)]).filter(Boolean));
+    const graders = new Set(s.deliveries.flatMap(d => [d.graderName, d.legacyGrader, ...d.evaluations.map(e => e.actor)]).filter(Boolean));
+    if (!grades.has(p.recordedGrade)) throw new DomainError("اختر درجة موجودة في سجلات التعاونية");
+    if (!graders.has(p.graderName)) throw new DomainError("اختر اسم مقيّم موجودًا في سجلات التعاونية");
+    if (Date.parse(p.receivedAt) > Date.parse(now) + 300000) throw new DomainError("لا يمكن تسجيل استلام بوقت مستقبلي");
+    // Date is the staff's local calendar day; the stored instant is timezone-aware.
+    if (Math.abs(Date.parse(p.date) - Date.parse(p.receivedAt)) > 36 * 3600000) throw new DomainError("تاريخ الاستلام لا يطابق الوقت المسجل");
+  } else if (p.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل استلام بتاريخ مستقبلي");
+}
 export const roles = ["admin", "receiver", "evaluator", "accountant", "shipping", "pending"] as const;
 const schemas = {
   addGrower: z.object({ name: text, village: optionalText, phone: optionalText,
     hectares: z.number().finite().nonnegative().max(999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001).optional() }),
   addBuyer: z.object({ name: text, country: text, contractStatus: text, requiresCertification: z.boolean(), contactEmail: z.union([z.email(), z.literal("")]), notes: optionalText }),
   // The existing source gross_weight_kg column has two decimal places.
-  addDelivery: z.object({ growerId: text, crop: text, weight: kg.refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "وزن الاستلام حتى منزلتين عشريتين"), date: day }),
+  addDelivery: z.object(intakeFields),
   evaluate: z.object({ deliveryId: text, grade: text, acceptedWeight: kg, reason: optionalText }),
   approveDelivery: z.object({ deliveryId: text, priceId: text }),
   addPrice: z.object({ crop: text, grade: text, unitPrice: amount, currency, effectiveFrom: day }),
@@ -36,7 +59,7 @@ const schemas = {
   setStaff: z.object({ userId: text, role: z.enum(roles) }),
   editGrower: z.object({ growerId: text, name: text, village: optionalText, phone: optionalText,
     hectares: z.number().finite().nonnegative().max(999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001).optional() }),
-  editDelivery: z.object({ deliveryId: text, growerId: text, crop: text, weight: kg.refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001), date: day }),
+  editDelivery: z.object({ deliveryId: text, ...intakeFields, reason: optionalText }),
 };
 const allowed: Record<TraceCommand["action"], string> = {
   addGrower: "farmers.create", editGrower: "farmers.edit", editDelivery: "deliveries.edit",
@@ -83,14 +106,17 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
       before = {...g}; Object.assign(g,fields); after = {...g}; details = g.name; break;
     }
     case "editDelivery": {
-      const {deliveryId,...fields} = schemas.editDelivery.parse(command.payload);
+      const {deliveryId,reason,...fields} = schemas.editDelivery.parse(command.payload);
       const d = find(s.deliveries,deliveryId); entityId = d.id;
       if (d.legacy || d.status !== "received" || d.evaluations.length || d.approvedAt || s.shipments.some(sh => sh.lines.some(l => l.deliveryId === d.id)))
         throw new DomainError("التصحيح متاح للتوريدات غير التاريخية قبل التقييم والاعتماد فقط");
       find(s.growers,fields.growerId);
-      if (fields.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل استلام بتاريخ مستقبلي");
-      before = {growerId:d.growerId,crop:d.crop,weight:d.weight,date:d.date};
-      Object.assign(d,fields); after = fields; details = d.number; break;
+      if (d.recordedGrade && (!fields.recordedGrade || !fields.graderName || !fields.receivedAt || !reason))
+        throw new DomainError("يلزم إكمال بيانات الإيصال وسبب التعديل");
+      if (fields.intakeReference && fields.intakeReference !== d.intakeReference) throw new DomainError("لا يمكن تغيير هوية الإيصال");
+      validateRecordedIntake(s, fields, now);
+      before = { ...structuredClone(d) };
+      Object.assign(d,fields); after = { ...fields, reason }; details = `${d.number}${reason ? ` — ${reason}` : ""}`; break;
     }
     case "addGrower": {
       const p = schemas.addGrower.parse(command.payload);
@@ -103,7 +129,9 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
     case "addDelivery": {
       const p = schemas.addDelivery.parse(command.payload);
       find(s.growers, p.growerId);
-      if (p.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل استلام بتاريخ مستقبلي");
+      if (p.intakeReference && s.deliveries.some(d => d.intakeReference === p.intakeReference))
+        throw new DomainError("تم تسجيل هذا الإيصال مسبقًا؛ حدّث قائمة التسليمات",409);
+      validateRecordedIntake(s, p, now);
       const number = `GT-${String(s.deliveries.length + 1).padStart(6, "0")}`;
       s.deliveries.push({id, number, ...p, createdBy: user.name, createdAt: now, status: "received", evaluations: []});
       details = number; break;

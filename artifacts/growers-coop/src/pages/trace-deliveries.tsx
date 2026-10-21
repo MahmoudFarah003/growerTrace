@@ -4,7 +4,8 @@ import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck, Archive, Pencil } f
 import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, hasAccepted, lastGrade, allocated, round2, isLegacy, known, UNKNOWN, type XDelivery } from "@/lib/trace";
 import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls } from "@/components/trace-ui";
 
-export function Deliveries() {
+export { QuickDeliveries as Deliveries, DeliveryReceipt } from "./trace-intake";
+export function OldDeliveries() {
   const { state: s, run, pending } = useTrace();
   const [f, setF] = useState({ growerId: "", crop: "", weight: "", date: today() });
   const [err, setErr] = useState({} as Record<string, string>);
@@ -162,7 +163,8 @@ export function DeliveryDetail() {
           </Panel>}
         </div>
         <div className="space-y-6">
-          {!legacy && d.status === "received" && d.evaluations.length === 0 && can(s.currentUser, "deliveries.edit") && <EditDelivery key={d.id + d.weight + d.crop + d.date + d.growerId} d={d} />}
+          {(d as { receivedAt?: string }).receivedAt && <Panel title="إيصال الاستلام"><Link href={`/deliveries/${d.id}/receipt`} className="text-primary hover:underline" data-testid="link-receipt">فتح الإيصال (والتصحيح من هناك)</Link></Panel>}
+          {!legacy && !(d as { receivedAt?: string }).receivedAt && d.status === "received" && d.evaluations.length === 0 && can(s.currentUser, "deliveries.edit") && <EditDelivery key={d.id + d.weight + d.crop + d.date + d.growerId} d={d} />}
           {!legacy && d.status !== "received" && can(s.currentUser, "deliveries.edit") && (
             <Panel title="التعديل مقفل"><p className="text-sm text-muted-foreground">يمكن تعديل التوريد فقط قبل تقييمه. بعد التقييم أو الاعتماد يبقى السجل كما هو حفاظاً على الأثر.</p></Panel>)}
           {!legacy && d.status !== "approved" && can(s.currentUser, "evaluation") && (

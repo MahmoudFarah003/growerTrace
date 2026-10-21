@@ -142,13 +142,13 @@ export async function persistRelationalState(client: Client, before: Ledger, s: 
   for (const d of s.deliveries) {
     const old = before.deliveries.find(old => old.id === d.id);
     if (!old) {
-      await client.query("INSERT INTO deliveries(delivery_id,grower_id,delivery_date,gross_weight_kg,workflow,cooperative_id) VALUES($1,$2,$3,$4,$5::jsonb,$6)",
-        [d.id,d.growerId,d.date,d.weight,extension(d,deliverySource),cooperativeId]);
+      await client.query("INSERT INTO deliveries(delivery_id,grower_id,delivery_date,gross_weight_kg,workflow,cooperative_id,grade,grader_name,notes) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)",
+        [d.id,d.growerId,d.date,d.weight,extension(d,deliverySource),cooperativeId,d.recordedGrade ?? null,d.graderName ?? null,d.notes ?? null]);
     } else if (JSON.stringify(old) !== JSON.stringify(d)) {
       if (old.legacy) throw new DomainError("لا يجوز الكتابة فوق مصدر تاريخي");
       const evaluation = d.evaluations.at(-1);
-      await client.query("UPDATE deliveries SET workflow=$2::jsonb,grade=$3,grader_name=$4,grower_id=$5,delivery_date=$6,gross_weight_kg=$7 WHERE delivery_id=$1 AND cooperative_id=$8",
-        [d.id,extension(d,deliverySource),evaluation?.grade ?? null,evaluation?.actor ?? null,d.growerId,d.date,d.weight,cooperativeId]);
+      await client.query("UPDATE deliveries SET workflow=$2::jsonb,grade=$3,grader_name=$4,grower_id=$5,delivery_date=$6,gross_weight_kg=$7,notes=$9 WHERE delivery_id=$1 AND cooperative_id=$8",
+        [d.id,extension(d,deliverySource),evaluation?.grade ?? d.recordedGrade ?? d.legacyGrade ?? null,evaluation?.actor ?? d.graderName ?? d.legacyGrader ?? null,d.growerId,d.date,d.weight,cooperativeId,d.notes ?? d.legacyNotes ?? null]);
     }
   }
   for (const p of s.payments.filter(p => !before.payments.some(old => old.id === p.id))) {

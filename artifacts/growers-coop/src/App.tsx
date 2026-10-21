@@ -8,7 +8,7 @@ import NotFound from '@/pages/not-found';
 import { TraceShell, Guard } from '@/components/trace-shell';
 import Overview from '@/pages/trace-overview';
 import Growers from '@/pages/trace-growers';
-import { Deliveries, DeliveryDetail } from '@/pages/trace-deliveries';
+import { Deliveries, DeliveryDetail, DeliveryReceipt } from '@/pages/trace-deliveries';
 import Pricing from '@/pages/trace-pricing';
 import Payments from '@/pages/trace-payments';
 import { Shipments, ShipmentDetail } from '@/pages/trace-shipments';
@@ -43,6 +43,7 @@ function Router() {
           <Route path="/" component={Overview} />
           <Route path="/growers" component={Growers} />
           <Route path="/deliveries" component={Deliveries} />
+          <Route path="/deliveries/:id/receipt" component={DeliveryReceipt} />
           <Route path="/deliveries/:id" component={DeliveryDetail} />
           <Route path="/pricing" component={g(['approval', 'finance'], Pricing)} />
           <Route path="/payments" component={g(['finance'], Payments)} />

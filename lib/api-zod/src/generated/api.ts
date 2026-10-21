@@ -311,6 +311,11 @@ export const GetTraceStateResponse = zod.object({
   "legacyGrade": zod.string().optional(),
   "legacyGrader": zod.string().optional(),
   "legacyNotes": zod.string().optional(),
+  "recordedGrade": zod.string().optional(),
+  "intakeReference": zod.string().optional(),
+  "graderName": zod.string().optional(),
+  "receivedAt": zod.string().optional(),
+  "notes": zod.string().optional(),
   "legible": zod.boolean().optional()
 })),
   "prices": zod.array(zod.object({
@@ -442,6 +447,11 @@ export const ExecuteTraceCommandResponse = zod.object({
   "legacyGrade": zod.string().optional(),
   "legacyGrader": zod.string().optional(),
   "legacyNotes": zod.string().optional(),
+  "recordedGrade": zod.string().optional(),
+  "intakeReference": zod.string().optional(),
+  "graderName": zod.string().optional(),
+  "receivedAt": zod.string().optional(),
+  "notes": zod.string().optional(),
   "legible": zod.boolean().optional()
 })),
   "prices": zod.array(zod.object({

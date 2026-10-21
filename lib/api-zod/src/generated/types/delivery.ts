@@ -29,5 +29,10 @@ export interface Delivery {
   legacyGrade?: string;
   legacyGrader?: string;
   legacyNotes?: string;
+  recordedGrade?: string;
+  intakeReference?: string;
+  graderName?: string;
+  receivedAt?: string;
+  notes?: string;
   legible?: boolean;
 }
