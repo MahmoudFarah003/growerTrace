@@ -1,6 +1,6 @@
-# [Project name]
+# GrowerTrace — تعاونية تل الرمانة
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Internal Arabic RTL crop lifecycle application: intake, human assessment, approved pricing, entitlements, payment recording and export-shipment provenance.
 
 ## Run & Operate
 
@@ -22,15 +22,21 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- Frontend: `artifacts/growers-coop/src/pages/trace-*`, context in `src/lib/trace.tsx`.
+- API: `artifacts/api-server/src/routes/growertrace.ts`; domain rules and CSV exports in `src/lib/trace-*`.
+- API contracts: `lib/api-spec/openapi.yaml`. Persistence: `lib/db/src/schema/trace.ts` and `auth.ts`.
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- A transaction-locked PostgreSQL ledger was chosen for the initial single-cooperative version so balances, audit, deduplication, and quantity allocation commit atomically. This serializes writes; normalize/partition before high-volume multi-cooperative use.
+- Existing database tables and old browser demo records were deliberately not imported: their approval, evaluation and price provenance is unverified. Never run unfiltered schema pushes that could drop them.
+- Prices are explicitly adopted by the administrator, with no invented tariff. Current supported formula is accepted kilograms × approved price, rounded to two decimals. Existing approvals retain their price snapshot.
+- Approved records cannot currently be amended; evaluation revisions before approval retain history. Post-approval corrections need a controlled reversal workflow, not overwritten financial/source records.
+- First authenticated user initializes the cooperative as administrator; subsequent users await an admin-assigned role. Complete initial setup before sharing the published URL.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Persistent grower and delivery records, human evaluation history, delivery approval, versioned prices, per-currency balances, partial payment recording, multi-delivery shipments with allocated weights, CSV statements and buyer traceability exports, roles, and audit log. Recording a payment does not initiate a bank transfer. Buyer exports are not official certificates.
 
 ## User preferences
 
@@ -38,7 +44,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Database push is filtered to app-owned users, sessions and trace_ledgers tables to preserve legacy tables.
+- Explicit JSX generic arguments break preview instrumentation; prefer inferred JSX types.
+- Auth uses Replit OIDC and server-owned identity. Pending users cannot access operational records.
+- Domain regression: bundle `src/lib/trace-domain.test.ts` with esbuild and run with `node --test`.
 
 ## Pointers
 

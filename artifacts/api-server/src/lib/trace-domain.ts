@@ -1,0 +1,144 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod/v4";
+import type { TraceState, Staff, TraceCommand, Delivery } from "@workspace/api-zod";
+
+export type Ledger = Omit<TraceState, "currentUser"> & { requests: string[] };
+export class DomainError extends Error {
+  constructor(message: string, public status = 400) { super(message); }
+}
+export const initialLedger = (): Ledger => ({
+  version: 0, growers: [], deliveries: [], prices: [], payments: [],
+  shipments: [], staff: [], audit: [], requests: [],
+});
+const text = z.string().trim().min(1).max(200);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(
+  (s) => !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s,
+  "تاريخ غير صالح",
+);
+const kg = z.number().finite().positive().max(1e7).refine(n => Math.abs(n * 1000 - Math.round(n * 1000)) < 0.00001, "الوزن حتى ثلاث منازل عشرية");
+const amount = z.number().finite().positive().max(1e9).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "المبلغ حتى منزلتين عشريتين");
+const currency = z.enum(["JOD", "USD", "ILS", "EUR"]);
+const optionalText = z.string().trim().max(500).default("");
+export const roles = ["admin", "receiver", "evaluator", "accountant", "shipping", "pending"] as const;
+const schemas = {
+  addGrower: z.object({ name: text, village: optionalText, phone: optionalText }),
+  addDelivery: z.object({ growerId: text, crop: text, weight: kg, date: day }),
+  evaluate: z.object({ deliveryId: text, grade: text, acceptedWeight: kg, reason: optionalText }),
+  approveDelivery: z.object({ deliveryId: text, priceId: text }),
+  addPrice: z.object({ crop: text, grade: text, unitPrice: amount, currency, effectiveFrom: day }),
+  addPayment: z.object({ growerId: text, amount, currency, date: day, method: text, reference: text }),
+  createShipment: z.object({ buyer: text, destination: text, date: day, lines: z.array(z.object({ deliveryId: text, weight: kg })).min(1).max(1000) }),
+  updateShipment: z.object({ shipmentId: text, status: z.enum(["preparing", "shipped", "delivered"]) }),
+  setStaff: z.object({ userId: text, role: z.enum(roles) }),
+};
+const allowed: Record<TraceCommand["action"], Staff["role"][]> = {
+  addGrower: ["receiver"], addDelivery: ["receiver"], evaluate: ["evaluator"],
+  approveDelivery: ["evaluator"], addPrice: [], addPayment: ["accountant"],
+  createShipment: ["shipping"], updateShipment: ["shipping"], setStaff: [],
+};
+const cents = (n: number) => Math.round(n * 100);
+const grams = (n: number) => Math.round(n * 1000);
+export function balance(s: Ledger, growerId: string, cur: string) {
+  const total = s.deliveries.filter(d => d.growerId === growerId && d.status === "approved" && d.currency === cur).reduce((n,d) => n + cents(d.amount ?? 0),0);
+  const paid = s.payments.filter(p => p.growerId === growerId && p.currency === cur).reduce((n,p) => n + cents(p.amount),0);
+  return { total: total / 100, paid: paid / 100, remaining: (total - paid) / 100 };
+}
+export function remainingWeight(s: Ledger, d: Delivery) {
+  const used = s.shipments.flatMap(sh => sh.lines).filter(l => l.deliveryId === d.id).reduce((n,l) => n + grams(l.weight), 0);
+  return (grams(d.evaluations.at(-1)?.acceptedWeight ?? 0) - used) / 1000;
+}
+function find<T extends {id: string}>(rows: T[], id: string): T {
+  const row = rows.find(r => r.id === id);
+  if (!row) throw new DomainError("السجل غير موجود", 404);
+  return row;
+}
+export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now = new Date().toISOString()) {
+  if (user.role !== "admin" && !allowed[command.action].includes(user.role)) throw new DomainError("لا تملك صلاحية تنفيذ هذه العملية", 403);
+  if (s.requests.includes(command.requestId)) return s;
+  if (command.version !== s.version) throw new DomainError("تغيرت البيانات. حدّث الصفحة وراجع المدخلات قبل إعادة الحفظ", 409);
+  const parsed = schemas[command.action].safeParse(command.payload);
+  if (!parsed.success) throw new DomainError("تحقق من الحقول المطلوبة والتواريخ والأرقام");
+  const id = randomUUID();
+  let entityId: string = id;
+  let details = "";
+  switch (command.action) {
+    case "addGrower": {
+      const p = schemas.addGrower.parse(command.payload);
+      s.growers.push({id, ...p}); details = p.name; break;
+    }
+    case "addDelivery": {
+      const p = schemas.addDelivery.parse(command.payload);
+      find(s.growers, p.growerId);
+      if (p.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل استلام بتاريخ مستقبلي");
+      const number = `GT-${String(s.deliveries.length + 1).padStart(6, "0")}`;
+      s.deliveries.push({id, number, ...p, createdBy: user.name, createdAt: now, status: "received", evaluations: []});
+      details = number; break;
+    }
+    case "evaluate": {
+      const p = schemas.evaluate.parse(command.payload);
+      const d = find(s.deliveries, p.deliveryId); entityId = d.id;
+      if (d.status === "approved") throw new DomainError("التسليم معتمد؛ لا يمكن تغيير تقييمه بعد تثبيت المستحقات");
+      if (grams(p.acceptedWeight) > grams(d.weight)) throw new DomainError("الوزن المقبول لا يتجاوز وزن التسليم");
+      if (d.evaluations.length && !p.reason) throw new DomainError("اذكر سبب تعديل التقييم لحفظ أثر المراجعة");
+      d.evaluations.push({ grade: p.grade, acceptedWeight: p.acceptedWeight, reason: p.reason, actor: user.name, at: now });
+      d.status = "evaluated"; details = `${d.number}: ${p.grade} — ${p.reason}`; break;
+    }
+    case "addPrice": {
+      const p = schemas.addPrice.parse(command.payload);
+      s.prices.push({id, ...p, approvedBy: user.name, approvedAt: now});
+      details = `${p.crop} / ${p.grade}: ${p.unitPrice} ${p.currency}`; break;
+    }
+    case "approveDelivery": {
+      const p = schemas.approveDelivery.parse(command.payload);
+      const d = find(s.deliveries, p.deliveryId); entityId = d.id;
+      const price = find(s.prices, p.priceId);
+      const evaluation = d.evaluations.at(-1);
+      if (d.status !== "evaluated" || !evaluation) throw new DomainError("يلزم تقييم بشري قبل الاعتماد");
+      if (price.crop !== d.crop || price.grade !== evaluation.grade || price.effectiveFrom > d.date) throw new DomainError("قاعدة التسعير لا تطابق المحصول والدرجة وتاريخ التسليم");
+      const value = Math.round(grams(evaluation.acceptedWeight) * cents(price.unitPrice) / 1000);
+      if (!Number.isSafeInteger(value)) throw new DomainError("قيمة المستحق تتجاوز الحد المسموح");
+      Object.assign(d, {status: "approved", pricingId: price.id, unitPrice: price.unitPrice,
+        currency: price.currency, amount: value / 100, approvedBy: user.name, approvedAt: now});
+      details = `${d.number}: ${evaluation.acceptedWeight} × ${price.unitPrice} = ${value / 100} ${price.currency}`; break;
+    }
+    case "addPayment": {
+      const p = schemas.addPayment.parse(command.payload);
+      find(s.growers,p.growerId);
+      if (p.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل سداد فعلي بتاريخ مستقبلي");
+      if (cents(p.amount) > cents(balance(s,p.growerId,p.currency).remaining)) throw new DomainError("الدفعة تتجاوز الرصيد المستحق بهذه العملة");
+      if (s.payments.some(x => x.reference === p.reference && x.method === p.method)) throw new DomainError("مرجع الدفع مسجل مسبقًا لهذه الطريقة");
+      s.payments.push({id, ...p, actor: user.name, at: now});
+      details = `${p.amount} ${p.currency} / ${p.reference}`; break;
+    }
+    case "createShipment": {
+      const p = schemas.createShipment.parse(command.payload);
+      if (new Set(p.lines.map(l => l.deliveryId)).size !== p.lines.length) throw new DomainError("لا تكرر نفس التسليم في الشحنة");
+      for (const line of p.lines) {
+        const d = find(s.deliveries,line.deliveryId);
+        if (d.status !== "approved") throw new DomainError("تضم الشحنة تسليمات معتمدة فقط");
+        if (grams(line.weight) > grams(remainingWeight(s,d))) throw new DomainError(`الوزن المخصص يتجاوز المتاح في ${d.number}`);
+      }
+      const number = `SH-${String(s.shipments.length + 1).padStart(6, "0")}`;
+      s.shipments.push({id, number, ...p, status:"preparing",actor:user.name,at:now});
+      details = number; break;
+    }
+    case "updateShipment": {
+      const p = schemas.updateShipment.parse(command.payload);
+      const sh = find(s.shipments,p.shipmentId); entityId = sh.id;
+      const next = {preparing:"shipped",shipped:"delivered",delivered:null};
+      if (next[sh.status] !== p.status) throw new DomainError("تسلسل الشحنة: تجهيز ثم شحن ثم تسليم");
+      sh.status = p.status; details = `${sh.number}: ${p.status}`; break;
+    }
+    case "setStaff": {
+      const p = schemas.setStaff.parse(command.payload);
+      const staff = find(s.staff,p.userId); entityId = staff.id;
+      if (staff.role === "admin" && p.role !== "admin" && s.staff.filter(u => u.role === "admin").length === 1) throw new DomainError("يجب إبقاء مدير واحد على الأقل");
+      staff.role = p.role; details = `${staff.name}: ${p.role}`; break;
+    }
+  }
+  // Append-only financial and source records: no destructive edit/delete commands.
+  s.audit.push({id:randomUUID(),action:command.action,entityId,actor:`${user.name} (${user.id})`,at:now,details});
+  s.requests.push(command.requestId);
+  s.version += 1;
+  return s;
+}

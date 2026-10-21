@@ -4,27 +4,40 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import Dashboard from '@/pages/dashboard';
-import { CropsPage, SalesPage, MembersPage, InventoryPage } from '@/pages/resources';
-import { Layout } from '@/components/layout';
+import { TraceShell } from '@/components/trace-shell';
+import Overview from '@/pages/trace-overview';
+import Growers from '@/pages/trace-growers';
+import { Deliveries, DeliveryDetail } from '@/pages/trace-deliveries';
+import Pricing from '@/pages/trace-pricing';
+import Payments from '@/pages/trace-payments';
+import { Shipments, ShipmentDetail } from '@/pages/trace-shipments';
+import { Staff, Audit } from '@/pages/trace-admin';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+
+// Legacy localStorage pages (pages/dashboard.tsx, pages/resources.tsx, components/layout.tsx, lib/store.ts)
+// are preserved untouched; their browser data is never deleted.
 
 const queryClient = new QueryClient();
 
 function Router() {
   return (
-    <Layout>
+    <TraceShell>
       <RoutedErrorBoundary>
         <Switch>
-          <Route path="/" component={Dashboard} />
-          <Route path="/crops" component={CropsPage} />
-          <Route path="/sales" component={SalesPage} />
-          <Route path="/members" component={MembersPage} />
-          <Route path="/inventory" component={InventoryPage} />
+          <Route path="/" component={Overview} />
+          <Route path="/growers" component={Growers} />
+          <Route path="/deliveries" component={Deliveries} />
+          <Route path="/deliveries/:id" component={DeliveryDetail} />
+          <Route path="/pricing" component={Pricing} />
+          <Route path="/payments" component={Payments} />
+          <Route path="/shipments" component={Shipments} />
+          <Route path="/shipments/:id" component={ShipmentDetail} />
+          <Route path="/staff" component={Staff} />
+          <Route path="/audit" component={Audit} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
-    </Layout>
+    </TraceShell>
   );
 }
 

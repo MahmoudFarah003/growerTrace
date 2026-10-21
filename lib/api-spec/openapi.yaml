@@ -8,9 +8,177 @@ servers:
   - url: /api
     description: Base API path
 tags:
+  - name: Auth
+    description: Browser and mobile authentication endpoints.
   - name: health
     description: Health operations
 paths:
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          description: Relative path to redirect to after login.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uri
+      responses:
+        '302':
+          description: Redirect to the returnTo path on success or /api/login on failure.
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+            default: /
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+  /mobile-auth/token-exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeMobileAuthorizationCode
+      summary: Exchange a mobile OIDC code for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+      responses:
+        '200':
+          description: Session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Token did not contain usable claims.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Token exchange failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /mobile-auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutMobileSession
+      summary: Delete a mobile session token
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Logout processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutSuccess'
+  /growertrace/state:
+    get:
+      operationId: getTraceState
+      responses:
+        "200":
+          description: Authorized cooperative operational state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceState"
+  /growertrace/commands:
+    post:
+      operationId: executeTraceCommand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TraceCommand"
+      responses:
+        "200":
+          description: Updated state after atomic command
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TraceState"
+        "400":
+          description: Invalid input or business rule
+        "403":
+          description: Insufficient role
+        "409":
+          description: Stale state; reload and review
+  /growertrace/exports/{kind}/{id}:
+    get:
+      operationId: downloadTraceExport
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [statement, shipment]}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: UTF-8 CSV download, generated from persisted records
+          content:
+            text/csv:
+              schema: {type: string}
   /healthz:
     get:
       operationId: healthCheck
@@ -25,7 +193,207 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token, Bearer <sid>.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
   schemas:
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        code_verifier:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          minLength: 1
+          format: uri
+        state:
+          type: string
+          minLength: 1
+        nonce:
+          type: string
+          minLength: 1
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          const: true
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    TraceCommand:
+      type: object
+      required: [action, payload, requestId, version]
+      properties:
+        action:
+          type: string
+          enum: [addGrower, addDelivery, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
+        payload:
+          type: object
+          additionalProperties: true
+        requestId: {type: string}
+        version: {type: integer}
+    TraceState:
+      type: object
+      required: [version, growers, deliveries, prices, payments, shipments, staff, audit, currentUser]
+      properties:
+        version: {type: integer}
+        currentUser: {$ref: "#/components/schemas/Staff"}
+        growers: {type: array, items: {$ref: "#/components/schemas/Grower"}}
+        deliveries: {type: array, items: {$ref: "#/components/schemas/Delivery"}}
+        prices: {type: array, items: {$ref: "#/components/schemas/Price"}}
+        payments: {type: array, items: {$ref: "#/components/schemas/Payment"}}
+        shipments: {type: array, items: {$ref: "#/components/schemas/Shipment"}}
+        staff: {type: array, items: {$ref: "#/components/schemas/Staff"}}
+        audit: {type: array, items: {$ref: "#/components/schemas/Audit"}}
+    Staff:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        role: {type: string, enum: [admin, receiver, evaluator, accountant, shipping, pending]}
+    Grower:
+      type: object
+      required: [id, name, village, phone]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        village: {type: string}
+        phone: {type: string}
+    Evaluation:
+      type: object
+      required: [grade, acceptedWeight, reason, actor, at]
+      properties:
+        grade: {type: string}
+        acceptedWeight: {type: number}
+        reason: {type: string}
+        actor: {type: string}
+        at: {type: string}
+    Delivery:
+      type: object
+      required: [id, number, growerId, crop, weight, date, createdBy, createdAt, status, evaluations]
+      properties:
+        id: {type: string}
+        number: {type: string}
+        growerId: {type: string}
+        crop: {type: string}
+        weight: {type: number}
+        date: {type: string}
+        createdBy: {type: string}
+        createdAt: {type: string}
+        status: {type: string, enum: [received, evaluated, approved]}
+        evaluations: {type: array, items: {$ref: "#/components/schemas/Evaluation"}}
+        pricingId: {type: string}
+        unitPrice: {type: number}
+        currency: {type: string}
+        amount: {type: number}
+        approvedBy: {type: string}
+        approvedAt: {type: string}
+    Price:
+      type: object
+      required: [id, crop, grade, unitPrice, currency, effectiveFrom, approvedBy, approvedAt]
+      properties:
+        id: {type: string}
+        crop: {type: string}
+        grade: {type: string}
+        unitPrice: {type: number}
+        currency: {type: string}
+        effectiveFrom: {type: string}
+        approvedBy: {type: string}
+        approvedAt: {type: string}
+    Payment:
+      type: object
+      required: [id, growerId, amount, currency, date, method, reference, actor, at]
+      properties:
+        id: {type: string}
+        growerId: {type: string}
+        amount: {type: number}
+        currency: {type: string}
+        date: {type: string}
+        method: {type: string}
+        reference: {type: string}
+        actor: {type: string}
+        at: {type: string}
+    ShipmentLine:
+      type: object
+      required: [deliveryId, weight]
+      properties:
+        deliveryId: {type: string}
+        weight: {type: number}
+    Shipment:
+      type: object
+      required: [id, number, buyer, destination, date, status, lines, actor, at]
+      properties:
+        id: {type: string}
+        number: {type: string}
+        buyer: {type: string}
+        destination: {type: string}
+        date: {type: string}
+        status: {type: string, enum: [preparing, shipped, delivered]}
+        lines: {type: array, items: {$ref: "#/components/schemas/ShipmentLine"}}
+        actor: {type: string}
+        at: {type: string}
+    Audit:
+      type: object
+      required: [id, action, entityId, actor, at, details]
+      properties:
+        id: {type: string}
+        action: {type: string}
+        entityId: {type: string}
+        actor: {type: string}
+        at: {type: string}
+        details: {type: string}
     HealthStatus:
       type: object
       properties:
