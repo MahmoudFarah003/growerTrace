@@ -48,8 +48,8 @@ function Login() {
   return (
     <Splash>
       <Mark className="size-14" />
-      <div className="mt-5 text-xs tracking-widest text-sidebar-primary">GrowerTrace</div>
-      <h1 className="font-display mt-1 text-3xl text-[hsl(36_40%_96%)]">تعاونية تل الرمانة</h1>
+      <h1 className="mt-5 text-3xl font-bold tracking-tight text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></h1>
+      <div className="font-display mt-2 text-base text-sidebar-primary">تعاونية تل الرمانة</div>
       <p className="mt-3 text-sm leading-relaxed opacity-75">سجل تشغيلي واحد للفريق: من ميزان الاستلام إلى التقييم والسعر المعتمد ثم المستحقات والشحن — كل خطوة باسم من قام بها.</p>
       <a href="/api/login?returnTo=/" data-testid="link-login" className="mt-7 flex h-11 items-center justify-center gap-2 rounded-lg bg-sidebar-primary font-medium text-sidebar-primary-foreground transition hover:brightness-110"><LogIn className="size-4" />تسجيل الدخول</a>
       <p className="mt-4 text-xs opacity-50">أول من يسجّل الدخول يصبح مديراً؛ البقية ينتظرون تعيين الصلاحية.</p>
@@ -89,7 +89,7 @@ export function TraceShell({ children }: { children: ReactNode }) {
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-3 px-5 py-5">
         <Mark />
-        <div><div className="font-display text-lg leading-tight text-[hsl(36_40%_96%)]">تل الرمانة</div><div className="text-[11px] tracking-widest opacity-60">GrowerTrace</div></div>
+        <div><div className="text-lg font-bold leading-tight text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></div><div className="mt-1 text-xs opacity-70">تعاونية تل الرمانة</div></div>
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="التنقل الرئيسي">
         {nav.map((n) => {
@@ -121,7 +121,7 @@ export function TraceShell({ children }: { children: ReactNode }) {
       <div className="lg:pr-60">
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:hidden">
           <button onClick={() => setOpen(true)} data-testid="button-menu" aria-label="القائمة" className="rounded-md p-2 hover:bg-muted"><Menu className="size-5" /></button>
-          <span className="font-display">تل الرمانة · GrowerTrace</span>
+          <div><div className="font-bold leading-tight"><bdi dir="ltr">GrowerTrace</bdi></div><div className="mt-0.5 text-xs text-muted-foreground">تعاونية تل الرمانة</div></div>
         </div>
         <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">
           {q.isLoading ? <Skeleton /> : q.data ? (

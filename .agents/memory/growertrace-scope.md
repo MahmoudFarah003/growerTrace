@@ -4,6 +4,12 @@ description: User-defined purpose of the cooperative's internal operational syst
 ---
 The user proposes the working name GrowerTrace for an internal web application managing grower deliveries, evaluation, payments, and export shipment tracking.
 
+The user confirmed GrowerTrace as the primary visible brand, with "تعاونية تل الرمانة" beneath it.
+
+**Why:** Preserve both the product identity and cooperative attribution rather than replacing one with the other.
+
+**How to apply:** Use this hierarchy in future branded interface surfaces.
+
 The user requires a traceability file for every export shipment. When creating a shipment, an employee links the deliveries included in it. The system derives associated growers, delivery dates, weights, and grades, and provides a downloadable file for the buyer. The download format remains unspecified.
 
 **Why:** Shipment provenance must be grounded in original delivery records rather than re-entered or disconnected buyer documentation.
