@@ -9,7 +9,7 @@ export function Shipments() {
   const [f, setF] = useState({ buyerId: "", destination: "", date: today() });
   const [lines, setLines] = useState({} as Record<string, string>);
   const [err, setErr] = useState({} as Record<string, string>);
-  const allowed = can(s.currentUser.role, "ship");
+  const allowed = can(s.currentUser, "shipping");
   const buyers = buyersOf(s);
   const avail = s.deliveries.filter((d) => !isLegacy(d) && d.status === "approved" && remaining(s, d) > 0);
 
@@ -90,7 +90,7 @@ export function ShipmentDetail() {
     <div>
       <Link href="/shipments" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowRight className="size-4" />الشحنات</Link>
       <PageHead kicker={`${known(sh.destination)} · ${known(sh.date)}`} title={`شحنة ${sh.number} إلى ${buyerName(s, sh)}`} sub={legacy ? "سجل تاريخي من الجداول القديمة — للقراءة فقط." : `أنشأها ${sh.actor} في ${dt(sh.at)}`}
-        action={<a href={`/api/growertrace/exports/shipment/${sh.id}`} download className="inline-flex h-10 items-center gap-2 rounded-md border border-primary/25 px-4 text-sm font-medium text-primary hover:bg-accent" data-testid="link-download-shipment"><Download className="size-4" />ملف المشتري CSV</a>} />
+        action={can(s.currentUser, "export") && <a href={`/api/growertrace/exports/shipment/${sh.id}`} download className="inline-flex h-10 items-center gap-2 rounded-md border border-primary/25 px-4 text-sm font-medium text-primary hover:bg-accent" data-testid="link-download-shipment"><Download className="size-4" />ملف المشتري CSV</a>} />
       <div className="mb-6 grid gap-6 md:grid-cols-2">
       <Panel title="المشتري">
         {buyer ? <dl className="grid grid-cols-2 gap-3 text-sm">
@@ -113,7 +113,7 @@ export function ShipmentDetail() {
         <ol className="flex flex-wrap items-center gap-2">
           {flow.map((st, i) => (<li key={st} className="flex items-center gap-2"><span className={i <= idx ? "" : "opacity-40"}><Status s={st} /></span>{i < 2 && <ChevronLeft className="size-4 opacity-30" />}</li>))}
         </ol>
-        {next && can(s.currentUser.role, "ship") && <Btn className="mt-4" disabled={pending} onClick={() => run("updateShipment", { shipmentId: sh.id, status: next })} data-testid="button-advance-shipment">{nextLabel[next]}</Btn>}</>}
+        {next && can(s.currentUser, "shipping") && <Btn className="mt-4" disabled={pending} onClick={() => run("updateShipment", { shipmentId: sh.id, status: next })} data-testid="button-advance-shipment">{nextLabel[next]}</Btn>}</>}
         <p className="mt-3 text-xs text-muted-foreground">ملف المشتري سجل أثر داخلي للتعاونية — ليس شهادة منشأ رسمية، ولا يتضمن أي معلومات مالية.</p>
       </Panel>
       <Panel title="الأثر حتى المزارع">

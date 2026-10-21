@@ -8,7 +8,7 @@ Internal Arabic RTL crop lifecycle application: intake, human assessment, approv
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- Apply additive SQL migrations as documented in `docs/account-operations.md`; do not use schema push for this existing dataset.
 - Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
@@ -33,7 +33,8 @@ Internal Arabic RTL crop lifecycle application: intake, human assessment, approv
 - Application commands lock the ledger and business tables for consistent ID allocation and financial/quantity checks. This intentionally prioritizes correctness for a single cooperative over high-write-volume scalability.
 - Prices are explicitly adopted by the administrator, with no invented tariff. Current supported formula is accepted kilograms × approved price, rounded to two decimals. Existing approvals retain their price snapshot.
 - Approved records cannot currently be amended; evaluation revisions before approval retain history. Post-approval corrections need a controlled reversal workflow, not overwritten financial/source records.
-- First authenticated user initializes the cooperative as administrator; subsequent users await an admin-assigned role. Complete initial setup before sharing the published URL.
+- No visitor can claim administrator access. A trusted operator verifies and links migrated stable identities, or bootstraps only an administrator-free cooperative. See `docs/account-operations.md`.
+- The first screen verifies the **existing** manager's original Replit identity once, then collects email/password in the app. Daily login is email/password; employee requests follow activation. Operator-issued private setup links remain a recovery option.
 
 ## Product
 
@@ -47,7 +48,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 - Database schema includes all six existing cooperative tables with their original fields and constraints. Only additive workflow metadata and shipment allocation columns were introduced. Never replace or truncate source tables.
 - Explicit JSX generic arguments break preview instrumentation; prefer inferred JSX types.
-- Auth uses Replit OIDC and server-owned identity. Pending users cannot access operational records.
+- Auth uses private email/password accounts, expiring single-use activation links and revocable database sessions. Membership, tenant and granular permissions are server-owned. Production writes require an exact HTTPS `APP_ORIGIN`.
 - Domain regression: bundle `src/lib/trace-domain.test.ts` with esbuild and run with `node --test`.
 - Relational regression: `src/lib/trace-storage.test.ts` uses an explicit transaction and rollback, verifies source snapshots and the linked write lifecycle. Its original-data counts describe the initial fixture and must be updated if legitimate business records are added.
 

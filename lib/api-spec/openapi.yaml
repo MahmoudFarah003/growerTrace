@@ -9,18 +9,99 @@ servers:
     description: Base API path
 tags:
   - name: Auth
-    description: Browser and mobile authentication endpoints.
+    description: Private email and password authentication endpoints.
+  - name: Administration
+    description: Cooperative profile and private employee account administration.
   - name: health
     description: Health operations
 paths:
+  /auth/setup/replit:
+    get:
+      tags: [Auth]
+      operationId: beginManagerVerification
+      summary: Verify the original manager identity once before setting email credentials
+      responses:
+        '302':
+          description: Navigate to Replit identity verification or back to setup on failure.
+  /auth/setup/replit/callback:
+    get:
+      tags: [Auth]
+      operationId: finishManagerVerification
+      summary: Validate the identity-provider callback and set a private setup cookie
+      responses:
+        '302':
+          description: Return to setup without putting credentials in the URL.
+  /auth/setup-status:
+    get:
+      tags: [Auth]
+      operationId: getManagerSetupStatus
+      summary: Determine whether the existing cooperative requires trusted manager activation
+      responses:
+        '200':
+          description: Public setup readiness without any identity or secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerSetupStatus'
+  /auth/setup:
+    post:
+      tags: [Auth]
+      operationId: completeManagerSetup
+      summary: Activate the verified existing manager using a private operator-issued token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagerSetupInput'
+      responses:
+        '200':
+          description: Existing manager identity activated; sign in separately.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSuccess'
+        '400':
+          description: Invalid setup fields or token.
+        '409':
+          description: Setup no longer available or identity cannot be linked.
+        '429':
+          description: Too many attempts.
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerAccount
+      summary: Request a pending cooperative account without granting operational access
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRegistration'
+      responses:
+        '202':
+          description: Request processed. Existing identities are never overwritten or linked by email.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSuccess'
+        '400':
+          description: Invalid registration fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: Too many registration attempts.
+        '409':
+          description: Activate the cooperative manager before requesting employee accounts.
+        '503':
+          description: Cooperative setup is required.
   /auth/user:
     get:
       tags: [Auth]
       operationId: getCurrentAuthUser
       summary: Get the currently authenticated user
-      parameters:
-        - $ref: '#/components/parameters/AuthorizationSessionHeader'
-        - $ref: '#/components/parameters/SessionCookie'
       responses:
         '200':
           description: Auth status resolved successfully.
@@ -28,81 +109,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthUserEnvelope'
-  /login:
-    get:
-      tags: [Auth]
-      operationId: beginBrowserLogin
-      summary: Start the browser OIDC login flow
-      parameters:
-        - name: returnTo
-          in: query
-          required: false
-          description: Relative path to redirect to after login.
-          schema:
-            type: string
-      responses:
-        '302':
-          description: Redirect to the OIDC authorization endpoint.
-  /callback:
-    get:
-      tags: [Auth]
-      operationId: handleBrowserLoginCallback
-      summary: Complete the browser OIDC login flow
-      parameters:
-        - name: code
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: state
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: iss
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uri
-      responses:
-        '302':
-          description: Redirect to the returnTo path on success or /api/login on failure.
-  /logout:
-    get:
-      tags: [Auth]
-      operationId: logoutBrowserSession
-      summary: Clear the session and begin OIDC logout
-      parameters:
-        - $ref: '#/components/parameters/AuthorizationSessionHeader'
-        - $ref: '#/components/parameters/SessionCookie'
-        - name: returnTo
-          in: query
-          required: false
-          schema:
-            type: string
-            default: /
-      responses:
-        '302':
-          description: Redirect to the OIDC provider logout URL.
-  /mobile-auth/token-exchange:
+  /auth/login:
     post:
       tags: [Auth]
-      operationId: exchangeMobileAuthorizationCode
-      summary: Exchange a mobile OIDC code for a session token
+      operationId: loginWithPassword
+      summary: Sign in with a private email and password account
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+              $ref: '#/components/schemas/PasswordLoginRequest'
       responses:
         '200':
-          description: Session created successfully.
+          description: Cookie-backed session created successfully.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+                $ref: '#/components/schemas/AuthenticatedUserEnvelope'
         '400':
           description: Missing or invalid required fields.
           content:
@@ -110,31 +134,142 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '401':
-          description: Token did not contain usable claims.
+          description: Invalid credentials or inactive account.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-        '500':
-          description: Token exchange failed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /mobile-auth/logout:
+        '429':
+          description: Too many login attempts.
+  /auth/logout:
     post:
       tags: [Auth]
-      operationId: logoutMobileSession
-      summary: Delete a mobile session token
-      parameters:
-        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      operationId: logoutPasswordSession
+      summary: Revoke the current session and clear its cookie
       responses:
         '200':
           description: Logout processed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogoutSuccess'
+                $ref: '#/components/schemas/AccountSuccess'
+  /auth/password:
+    post:
+      tags: [Auth]
+      operationId: completeAccountPassword
+      summary: Consume an activation or reset token and set a password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountPasswordRequest'
+      responses:
+        '200':
+          description: Password set; sign in separately.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSuccess'
+        '400':
+          description: Invalid, expired or already consumed token, or invalid password.
+  /admin/cooperative:
+    get:
+      tags: [Administration]
+      operationId: getCooperativeProfile
+      responses:
+        '200':
+          description: Current cooperative profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CooperativeEnvelope'
+    patch:
+      tags: [Administration]
+      operationId: updateCooperativeProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCooperativeRequest'
+      responses:
+        '200':
+          description: Updated cooperative profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CooperativeEnvelope'
+  /admin/employees:
+    get:
+      tags: [Administration]
+      operationId: listEmployees
+      responses:
+        '200':
+          description: Employee accounts in the current cooperative.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeesEnvelope'
+    post:
+      tags: [Administration]
+      operationId: createEmployee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEmployeeRequest'
+      responses:
+        '201':
+          description: Employee created; share the one-time activation URL privately.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeCreatedEnvelope'
+  /admin/employees/{userId}:
+    patch:
+      tags: [Administration]
+      operationId: updateEmployee
+      parameters:
+        - $ref: '#/components/parameters/EmployeeUserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEmployeeRequest'
+      responses:
+        '200':
+          description: Account updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSuccess'
+  /admin/employees/{userId}/reset:
+    post:
+      tags: [Administration]
+      operationId: resetEmployeePassword
+      parameters:
+        - $ref: '#/components/parameters/EmployeeUserId'
+      responses:
+        '200':
+          description: Password and sessions invalidated; share the reset URL privately.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivationLinkResponse'
+  /admin/audit:
+    get:
+      tags: [Administration]
+      operationId: getAccountAudit
+      responses:
+        '200':
+          description: Newest 200 structured account audit events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountAuditEnvelope'
   /growertrace/state:
     get:
       operationId: getTraceState
@@ -194,24 +329,52 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   parameters:
-    AuthorizationSessionHeader:
-      name: Authorization
-      in: header
-      required: false
-      description: Opaque session token, Bearer <sid>.
-      schema:
-        type: string
-    SessionCookie:
-      name: sid
-      in: cookie
-      required: false
-      description: Browser session cookie.
+    EmployeeUserId:
+      name: userId
+      in: path
+      required: true
       schema:
         type: string
   schemas:
+    ManagerSetupStatus:
+      type: object
+      required: [setupRequired, cooperativeName, setupVerified]
+      properties:
+        setupRequired: {type: boolean}
+        cooperativeName: {type: string}
+        setupVerified: {type: boolean}
+    ManagerSetupInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        token:
+          type: string
+          minLength: 43
+          maxLength: 43
+          description: Optional legacy private-link token; normally authorization comes from the secure HttpOnly setup cookie.
+        name: {type: string, minLength: 1, maxLength: 200}
+        email: {type: string, format: email, maxLength: 254}
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          description: Maximum 72 UTF-8 bytes.
+    AccountRegistration:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        email: {type: string, format: email, maxLength: 254}
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          description: Maximum 72 UTF-8 bytes.
     AuthUser:
       type: object
-      required: [id, email, firstName, lastName, profileImageUrl]
+      required: [id, email, firstName, lastName, profileImageUrl, name, role, cooperativeId, permissions]
       properties:
         id:
           type: string
@@ -224,6 +387,11 @@ components:
           type: [string, 'null']
         profileImageUrl:
           type: [string, 'null']
+        name: {type: string}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        cooperativeId: {type: integer}
+        cooperativeName: {type: string}
+        permissions: {type: array, items: {type: string}}
     AuthUserEnvelope:
       type: object
       required: [user]
@@ -232,39 +400,116 @@ components:
           oneOf:
             - $ref: '#/components/schemas/AuthUser'
             - type: 'null'
-    MobileTokenExchangeRequest:
+    AuthenticatedUserEnvelope:
       type: object
-      required: [code, code_verifier, redirect_uri, state]
+      required: [user]
       properties:
-        code:
-          type: string
-          minLength: 1
-        code_verifier:
-          type: string
-          minLength: 1
-        redirect_uri:
-          type: string
-          minLength: 1
-          format: uri
-        state:
-          type: string
-          minLength: 1
-        nonce:
-          type: string
-          minLength: 1
-    MobileTokenExchangeSuccess:
+        user: {$ref: '#/components/schemas/AuthUser'}
+    AccountRole:
+      type: string
+      enum: [admin, receiver, evaluator, accountant, shipping, pending]
+    PasswordLoginRequest:
       type: object
-      required: [token]
+      required: [email, password]
       properties:
-        token:
-          type: string
-    LogoutSuccess:
+        email: {type: string, format: email}
+        password: {type: string}
+    AccountPasswordRequest:
       type: object
-      required: [success]
+      required: [token, password]
       properties:
-        success:
+        token: {type: string, minLength: 1}
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          description: Must also be at most 72 UTF-8 bytes, as enforced by the password-hashing implementation.
+    AccountSuccess:
+      type: object
+      required: [ok]
+      properties:
+        ok:
           type: boolean
           const: true
+    CooperativeProfile:
+      type: object
+      required: [id, name, profile]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        profile: {type: object, additionalProperties: true}
+    CooperativeEnvelope:
+      type: object
+      required: [cooperative]
+      properties:
+        cooperative: {$ref: '#/components/schemas/CooperativeProfile'}
+    UpdateCooperativeRequest:
+      type: object
+      required: [name, profile]
+      properties:
+        name: {type: string}
+        profile: {type: object, additionalProperties: true}
+    Employee:
+      type: object
+      required: [userId, email, name, role, permissions, active, hasPassword]
+      properties:
+        userId: {type: string}
+        email: {type: [string, 'null'], format: email}
+        name: {type: string}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        permissions: {type: array, items: {type: string}}
+        active: {type: boolean}
+        hasPassword: {type: boolean}
+    EmployeesEnvelope:
+      type: object
+      required: [employees]
+      properties:
+        employees: {type: array, items: {$ref: '#/components/schemas/Employee'}}
+    CreateEmployeeRequest:
+      type: object
+      required: [email, name, role]
+      properties:
+        email: {type: string, format: email}
+        name: {type: string}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        permissions: {type: array, items: {type: string}}
+    UpdateEmployeeRequest:
+      type: object
+      properties:
+        name: {type: string}
+        role: {$ref: '#/components/schemas/AccountRole'}
+        permissions: {type: array, items: {type: string}}
+        active: {type: boolean}
+    EmployeeCreatedEnvelope:
+      type: object
+      required: [userId, activationUrl]
+      properties:
+        userId: {type: string}
+        activationUrl: {type: string}
+    ActivationLinkResponse:
+      type: object
+      required: [activationUrl]
+      properties:
+        activationUrl: {type: string}
+    AccountAuditEvent:
+      type: object
+      required: [id, cooperativeId, actorId, actorName, action, entityType, entityId, before, after, createdAt]
+      properties:
+        id: {type: integer}
+        cooperativeId: {type: integer}
+        actorId: {type: [string, 'null']}
+        actorName: {type: [string, 'null']}
+        action: {type: string}
+        entityType: {type: string}
+        entityId: {type: [string, 'null']}
+        before: {type: [object, 'null'], additionalProperties: true}
+        after: {type: [object, 'null'], additionalProperties: true}
+        createdAt: {type: string}
+    AccountAuditEnvelope:
+      type: object
+      required: [events]
+      properties:
+        events: {type: array, items: {$ref: '#/components/schemas/AccountAuditEvent'}}
     ErrorEnvelope:
       type: object
       required: [error]
@@ -277,7 +522,7 @@ components:
       properties:
         action:
           type: string
-          enum: [addGrower, addBuyer, addDelivery, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
+          enum: [addGrower, editGrower, addBuyer, addDelivery, editDelivery, evaluate, approveDelivery, addPrice, addPayment, createShipment, updateShipment, setStaff]
         payload:
           type: object
           additionalProperties: true
@@ -304,6 +549,8 @@ components:
         id: {type: string}
         name: {type: string}
         role: {type: string, enum: [admin, receiver, evaluator, accountant, shipping, pending]}
+        permissions: {type: array, items: {type: string}}
+        cooperativeId: {type: integer}
     Grower:
       type: object
       required: [id, name, village, phone]
@@ -313,6 +560,7 @@ components:
         village: {type: string}
         phone: {type: string}
         hectares: {type: number}
+        legacy: {type: boolean}
     Buyer:
       type: object
       required: [id, name, country, contractStatus, requiresCertification, contactEmail, notes]
@@ -418,6 +666,8 @@ components:
         buyerId: {type: string}
         certificationRequired: {type: boolean}
         reportedWeight: {type: number}
+    AuditEvent:
+      $ref: '#/components/schemas/Audit'
     Audit:
       type: object
       required: [id, action, entityId, actor, at, details]
@@ -428,6 +678,10 @@ components:
         actor: {type: string}
         at: {type: string}
         details: {type: string}
+        actorId: {type: string}
+        cooperativeId: {type: integer}
+        before: {type: object, additionalProperties: true}
+        after: {type: object, additionalProperties: true}
     HealthStatus:
       type: object
       properties:

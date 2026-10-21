@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
 import type { TraceState, Staff, TraceCommand, Delivery } from "@workspace/api-zod";
+import { rolePermissions } from "./permissions";
 
 export type Ledger = Omit<TraceState, "currentUser"> & { requests: string[] };
 export class DomainError extends Error {
@@ -33,11 +34,15 @@ const schemas = {
   createShipment: z.object({ buyerId: text, destination: text, date: day, lines: z.array(z.object({ deliveryId: text, weight: kg })).min(1).max(1000) }),
   updateShipment: z.object({ shipmentId: text, status: z.enum(["preparing", "shipped", "delivered"]) }),
   setStaff: z.object({ userId: text, role: z.enum(roles) }),
+  editGrower: z.object({ growerId: text, name: text, village: optionalText, phone: optionalText,
+    hectares: z.number().finite().nonnegative().max(999999.99).refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001).optional() }),
+  editDelivery: z.object({ deliveryId: text, growerId: text, crop: text, weight: kg.refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001), date: day }),
 };
-const allowed: Record<TraceCommand["action"], Staff["role"][]> = {
-  addGrower: ["receiver"], addBuyer: ["shipping"], addDelivery: ["receiver"], evaluate: ["evaluator"],
-  approveDelivery: ["evaluator"], addPrice: [], addPayment: ["accountant"],
-  createShipment: ["shipping"], updateShipment: ["shipping"], setStaff: [],
+const allowed: Record<TraceCommand["action"], string> = {
+  addGrower: "farmers.create", editGrower: "farmers.edit", editDelivery: "deliveries.edit",
+  addBuyer: "shipping", addDelivery: "deliveries.create", evaluate: "evaluation",
+  approveDelivery: "approval", addPrice: "admin", addPayment: "finance",
+  createShipment: "shipping", updateShipment: "shipping", setStaff: "admin",
 };
 const cents = (n: number) => Math.round(n * 100);
 const grams = (n: number) => Math.round(n * 1000);
@@ -57,18 +62,39 @@ function find<T extends {id: string}>(rows: T[], id: string): T {
   return row;
 }
 export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now = new Date().toISOString()) {
-  if (user.role !== "admin" && !allowed[command.action].includes(user.role)) throw new DomainError("لا تملك صلاحية تنفيذ هذه العملية", 403);
+  const permissions: readonly string[] = user.permissions ?? rolePermissions[user.role] ?? [];
+  if (!permissions.includes(allowed[command.action])) throw new DomainError("لا تملك صلاحية تنفيذ هذه العملية", 403);
+  if (command.action === "setStaff") throw new DomainError("استخدم إدارة حسابات الموظفين لتعديل الصلاحيات", 403);
   if (s.requests.includes(command.requestId)) return s;
   if (command.version !== s.version) throw new DomainError("تغيرت البيانات. حدّث الصفحة وراجع المدخلات قبل إعادة الحفظ", 409);
-  const parsed = schemas[command.action].safeParse(command.payload);
+  const parsed = schemas[command.action].strict().safeParse(command.payload);
   if (!parsed.success) throw new DomainError("تحقق من الحقول المطلوبة والتواريخ والأرقام");
   const id = randomUUID();
   let entityId: string = id;
   let details = "";
+  let before: Record<string, unknown> | undefined;
+  let after: Record<string, unknown> | undefined;
   switch (command.action) {
+    case "editGrower": {
+      const {growerId, ...fields} = schemas.editGrower.parse(command.payload);
+      const g = find(s.growers,growerId); entityId = g.id;
+      if (g.legacy || s.deliveries.some(d => d.growerId === g.id && (d.legacy || d.status !== "received" || d.evaluations.length > 0))
+        || s.payments.some(p => p.growerId === g.id)) throw new DomainError("لا يمكن تصحيح مزارع تاريخي أو مرتبط بتقييم أو مستحقات أو دفعات");
+      before = {...g}; Object.assign(g,fields); after = {...g}; details = g.name; break;
+    }
+    case "editDelivery": {
+      const {deliveryId,...fields} = schemas.editDelivery.parse(command.payload);
+      const d = find(s.deliveries,deliveryId); entityId = d.id;
+      if (d.legacy || d.status !== "received" || d.evaluations.length || d.approvedAt || s.shipments.some(sh => sh.lines.some(l => l.deliveryId === d.id)))
+        throw new DomainError("التصحيح متاح للتوريدات غير التاريخية قبل التقييم والاعتماد فقط");
+      find(s.growers,fields.growerId);
+      if (fields.date > now.slice(0,10)) throw new DomainError("لا يمكن تسجيل استلام بتاريخ مستقبلي");
+      before = {growerId:d.growerId,crop:d.crop,weight:d.weight,date:d.date};
+      Object.assign(d,fields); after = fields; details = d.number; break;
+    }
     case "addGrower": {
       const p = schemas.addGrower.parse(command.payload);
-      s.growers.push({id, ...p}); details = p.name; break;
+      s.growers.push({id, ...p, legacy:false}); after = p; details = p.name; break;
     }
     case "addBuyer": {
       const p = schemas.addBuyer.parse(command.payload);
@@ -142,15 +168,10 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
       if (next[sh.status] !== p.status) throw new DomainError("تسلسل الشحنة: تجهيز ثم شحن ثم تسليم");
       sh.status = p.status; details = `${sh.number}: ${p.status}`; break;
     }
-    case "setStaff": {
-      const p = schemas.setStaff.parse(command.payload);
-      const staff = find(s.staff,p.userId); entityId = staff.id;
-      if (staff.role === "admin" && p.role !== "admin" && s.staff.filter(u => u.role === "admin").length === 1) throw new DomainError("يجب إبقاء مدير واحد على الأقل");
-      staff.role = p.role; details = `${staff.name}: ${p.role}`; break;
-    }
   }
   // Append-only financial and source records: no destructive edit/delete commands.
-  s.audit.push({id:randomUUID(),action:command.action,entityId,actor:`${user.name} (${user.id})`,at:now,details});
+  s.audit.push({id:randomUUID(),action:command.action,entityId,actor:user.name,actorId:user.id,
+    cooperativeId:user.cooperativeId,at:now,details,before,after:after ?? parsed.data});
   s.requests.push(command.requestId);
   s.version += 1;
   return s;

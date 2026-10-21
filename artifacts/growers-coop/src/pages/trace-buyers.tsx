@@ -12,7 +12,7 @@ export default function Buyers() {
   const [f, setF] = useState(blank);
   const [err, setErr] = useState({} as Record<string, string>);
   const [q, setQ] = useState("");
-  const allowed = can(s.currentUser.role, "ship");
+  const allowed = can(s.currentUser, "shipping");
 
   async function submit(e: FormEvent) {
     e.preventDefault();

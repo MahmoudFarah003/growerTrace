@@ -120,6 +120,54 @@ test("relational historical reads and full command lifecycle persist atomically,
     const storedLedger = await client.query("SELECT data FROM trace_ledgers WHERE id=1");
     for (const key of ["growers","buyers","deliveries","payments","shipments"]) assert.ok(!(key in storedLedger.rows[0].data));
     assert.deepEqual(storedLedger.rows[0].data.staff,raw.rows[0].data.staff);
+    // A complete second-tenant lifecycle shares global IDs, never references.
+    await client.query("SAVEPOINT tenant_test");
+    const tenant = await client.query("INSERT INTO cooperatives(name) VALUES('Rollback tenant') RETURNING id");
+    const cooperativeId = Number(tenant.rows[0].id);
+    await client.query("INSERT INTO trace_ledgers(id,data) VALUES($1,$2::jsonb)",[cooperativeId,JSON.stringify(ledgerMetadata(await readRelationalState(client,{},cooperativeId)))]);
+    let other = await readRelationalState(client,{},cooperativeId);
+    for (const key of ["growers","buyers","deliveries","payments","shipments"] as const) assert.deepEqual(other[key],[]);
+    const otherRun = async (action: TraceCommand["action"], payload: Record<string,unknown>) => {
+      const before = structuredClone(other);
+      applyCommand(other,admin,{action,payload,version:other.version,requestId:randomUUID()},"2026-10-21T10:00:00Z");
+      await persistRelationalState(client,before,other,cooperativeId);
+      other = await readRelationalState(client,ledgerMetadata(other),cooperativeId);
+    };
+    await otherRun("addGrower",{name:"Isolated grower",village:"Other",phone:"123"});
+    const otherGrower = other.growers[0]!.id;
+    assert.ok(Number(otherGrower)>Math.max(...s.growers.map(g=>Number(g.id))));
+    await otherRun("addDelivery",{growerId:otherGrower,crop:"رمان",weight:10,date:"2026-10-20"});
+    const beforeCorrection = structuredClone(other);
+    other.growers[0]!.name = "Corrected grower";
+    other.growers[0]!.phone = "456";
+    other.deliveries[0]!.weight = 11.25;
+    other.deliveries[0]!.date = "2026-10-21";
+    await persistRelationalState(client,beforeCorrection,other,cooperativeId);
+    other = await readRelationalState(client,ledgerMetadata(other),cooperativeId);
+    assert.equal(other.growers[0]!.name,"Corrected grower");
+    assert.equal(other.growers[0]!.phone,"456");
+    assert.equal(other.deliveries[0]!.weight,11.25);
+    assert.equal(other.deliveries[0]!.date,"2026-10-21");
+    const illegalHistorical = structuredClone(s);
+    illegalHistorical.growers[0]!.name = "Forbidden historical correction";
+    await assert.rejects(persistRelationalState(client,s,illegalHistorical),/تاريخي/);
+    await otherRun("addBuyer",{name:"Isolated buyer",country:"PS",contractStatus:"signed",requiresCertification:false,contactEmail:"other@example.com",notes:""});
+    assert.throws(()=>applyCommand(other,admin,{action:"addDelivery",payload:{growerId,crop:"رمان",weight:1,date:"2026-10-20"},version:other.version,requestId:randomUUID()}));
+    const rejectForeign = async (sql: string, values: unknown[]) => {
+      await client.query("SAVEPOINT forged");
+      await assert.rejects(client.query(sql,values),(error: unknown)=>(error as {code:string}).code==="23503");
+      await client.query("ROLLBACK TO SAVEPOINT forged");
+    };
+    await rejectForeign("UPDATE deliveries SET grower_id=$1 WHERE delivery_id=$2",[growerId,other.deliveries[0]!.id]);
+    await rejectForeign("INSERT INTO payments(payment_id,grower_id,cooperative_id) VALUES(2147483647,$1,$2)",[growerId,cooperativeId]);
+    await rejectForeign("INSERT INTO shipments(shipment_id,buyer_id,cooperative_id) VALUES(2147483647,$1,$2)",[buyerId,cooperativeId]);
+    await client.query("INSERT INTO shipments(shipment_id,buyer_id,cooperative_id) VALUES(2147483647,$1,$2)",[other.buyers[0]!.id,cooperativeId]);
+    await rejectForeign("INSERT INTO shipment_deliveries(shipment_id,delivery_id,cooperative_id) VALUES(2147483647,$1,$2)",[deliveryId,cooperativeId]);
+    await rejectForeign("INSERT INTO shipment_deliveries(shipment_id,delivery_id,cooperative_id) VALUES($1,$2,$3)",[shipmentId,other.deliveries[0]!.id,cooperativeId]);
+    const firstAgain = await readRelationalState(client,ledgerMetadata(s));
+    assert.deepEqual(firstAgain,s);
+    assert.ok(!firstAgain.growers.some(g=>g.id===otherGrower));
+    await client.query("ROLLBACK TO SAVEPOINT tenant_test");
     const currentSnapshot = await snapshot() as Record<string, unknown[]>;
     const originalSnapshot = original as Record<string, unknown[]>;
     for (const [key,size] of [["growers",18],["deliveries",64],["payments",18],["buyers",5],["shipments",5],["links",36]] as const) {

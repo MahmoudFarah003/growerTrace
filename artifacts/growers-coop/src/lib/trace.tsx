@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useExecuteTraceCommand, getGetTraceStateQueryKey } from "@workspace/api-client-react";
-import type { TraceState, TraceCommandAction, Delivery, StaffRole, Payment, Shipment, ShipmentLine, Grower } from "@workspace/api-client-react";
+import type { TraceState, TraceCommandAction, Delivery, Payment, Shipment, ShipmentLine, Grower } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import type { Perm } from "./account-permissions";
+export { PERMISSIONS, rolePreset, type Perm } from "./account-permissions";
 
 export const roleLabel: Record<string, string> = {
   admin: "مدير", receiver: "استلام", evaluator: "تقييم", accountant: "محاسبة", shipping: "شحن", pending: "بانتظار الصلاحية",
@@ -12,7 +14,7 @@ export const statusLabel: Record<string, string> = {
 };
 export const actionLabel: Record<string, string> = {
   addGrower: "إضافة مزارع", addDelivery: "استلام توريد", evaluate: "تقييم", approveDelivery: "اعتماد توريد", addPrice: "اعتماد سعر",
-  addPayment: "تسجيل دفعة", createShipment: "إنشاء شحنة", addBuyer: "إضافة مشترٍ", updateShipment: "تحديث شحنة", setStaff: "تعيين صلاحية",
+  addPayment: "تسجيل دفعة", createShipment: "إنشاء شحنة", addBuyer: "إضافة مشترٍ", updateShipment: "تحديث شحنة", setStaff: "تعيين صلاحية", editGrower: "تعديل مزارع", editDelivery: "تعديل توريد",
 };
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -23,9 +25,15 @@ export const decimals = (v: string, max: number) => { const p = v.split("."); re
 export const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 export const isCurrency = (v: string) => /^[A-Z]{3}$/.test(v);
 
-export function can(role: StaffRole | string, area: "receive" | "evaluate" | "pay" | "ship" | "admin") {
-  if (role === "admin") return true;
-  return ({ receive: "receiver", evaluate: "evaluator", pay: "accountant", ship: "shipping", admin: "-" } as Record<string, string>)[area] === role;
+export const permLabel: Record<Perm, string> = {
+  read: "قراءة السجلات", "farmers.create": "تسجيل مزارعين", "farmers.edit": "تعديل مزارعين", "deliveries.create": "استلام توريدات", "deliveries.edit": "تعديل توريدات",
+  evaluation: "التقييم", approval: "الاعتماد بسعر", finance: "المالية والدفعات", shipping: "الشحن والمشترون", export: "تنزيل الملفات", admin: "إدارة الحسابات",
+};
+/** permission check: role admin always passes; everyone else uses the explicit permission list */
+export function can(user: { role?: string; permissions?: string[] } | null | undefined, ...anyOf: Perm[]) {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  return anyOf.some((p) => (user.permissions ?? []).includes(p));
 }
 
 export type Buyer = TraceState["buyers"][number];

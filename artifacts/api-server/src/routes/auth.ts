@@ -1,229 +1,122 @@
+import { Router, type IRouter } from "express";
+import { rateLimit } from "express-rate-limit";
+import { pool } from "@workspace/db";
+import { randomUUID } from "node:crypto";
+import { RegisterAccountBody } from "@workspace/api-zod";
+import managerSetupRouter from "./manager-setup";
+import { hasCredentialedAdmin } from "../lib/manager-setup";
 import {
-  ExchangeMobileAuthorizationCodeBody,
-  ExchangeMobileAuthorizationCodeResponse,
-  GetCurrentAuthUserResponse,
-  LogoutMobileSessionResponse,
-} from "@workspace/api-zod";
-import { db, usersTable } from "@workspace/db";
-import { Router, type IRouter, type Request, type Response } from "express";
-import * as oidc from "openid-client";
-import {
-  clearSession, createSession, deleteSession, getOidcConfig, getSessionId,
-  ISSUER_URL, SESSION_COOKIE, SESSION_TTL, type SessionData,
+  audit, clearSession, createSession, dummyHash, getSessionId, hashPassword, hashToken,
+  loadIdentity, normalizeEmail, passwordIsValid, revokeSessions, setSessionCookie, transaction, verifyPassword,
 } from "../lib/auth";
 
-const OIDC_COOKIE_TTL = 10 * 60 * 1000;
 const router: IRouter = Router();
-
-function getOrigin(req: Request): string {
-  const proto = req.headers["x-forwarded-proto"] || "https";
-  const host = req.headers["x-forwarded-host"] || req.headers.host || "localhost";
-  return `${proto}://${host}`;
-}
-
-function setSessionCookie(res: Response, sid: string) {
-  res.cookie(SESSION_COOKIE, sid, {
-    httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: SESSION_TTL,
-  });
-}
-
-function setOidcCookie(res: Response, name: string, value: string) {
-  res.cookie(name, value, {
-    httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: OIDC_COOKIE_TTL,
-  });
-}
-
-function getSafeReturnTo(value: unknown): string {
-  if (
-    typeof value !== "string" || !value.startsWith("/") ||
-    value.startsWith("//") || value.includes("\\") || /[\r\n]/.test(value)
-  ) return "/";
-  return value;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function getErrorStatus(value: Record<string, unknown>): number | string | undefined {
-  if (typeof value.status === "number" || typeof value.status === "string") return value.status;
-  if (typeof value.statusCode === "number" || typeof value.statusCode === "string") return value.statusCode;
-  return undefined;
-}
-
-function getSafeErrorMetadata(error: unknown) {
-  if (!isRecord(error)) return { errorName: typeof error };
-  const errorStatus = getErrorStatus(error);
-  const causeStatus = isRecord(error.cause) ? getErrorStatus(error.cause) : undefined;
-  return {
-    errorName: error instanceof Error ? error.name : "Error",
-    errorStatus: errorStatus ?? causeStatus,
-  };
-}
-
-async function upsertUser(claims: Record<string, unknown>) {
-  if (typeof claims.sub !== "string" || !claims.sub) throw new Error("Missing authenticated subject");
-  const textClaim = (...values: unknown[]) =>
-    values.find((value): value is string => typeof value === "string" && value.length > 0) ?? null;
-  const userData = {
-    id: claims.sub,
-    email: textClaim(claims.email),
-    firstName: textClaim(claims.first_name, claims.given_name),
-    lastName: textClaim(claims.last_name, claims.family_name),
-    profileImageUrl: textClaim(claims.profile_image_url, claims.picture),
-  };
-  const [user] = await db.insert(usersTable).values(userData).onConflictDoUpdate({
-    target: usersTable.id,
-    set: { ...userData, updatedAt: new Date() },
-  }).returning();
-  return user;
-}
-
-router.get("/auth/user", (req: Request, res: Response) => {
-  res.setHeader("Cache-Control", "no-store");
-  res.json(GetCurrentAuthUserResponse.parse({
-    user: req.isAuthenticated() ? req.user : null,
-  }));
+router.use(managerSetupRouter);
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false,
+  message: { error: "محاولات كثيرة، حاول لاحقاً" },
 });
-
-router.get("/login", async (req: Request, res: Response) => {
-  const config = await getOidcConfig();
-  const callbackUrl = `${getOrigin(req)}/api/callback`;
-  const returnTo = getSafeReturnTo(req.query.returnTo);
-  const state = oidc.randomState();
-  const nonce = oidc.randomNonce();
-  const codeVerifier = oidc.randomPKCECodeVerifier();
-  const codeChallenge = await oidc.calculatePKCECodeChallenge(codeVerifier);
-  const redirectTo = oidc.buildAuthorizationUrl(config, {
-    redirect_uri: callbackUrl,
-    scope: "openid email profile offline_access",
-    code_challenge: codeChallenge,
-    code_challenge_method: "S256",
-    prompt: "login consent",
-    state, nonce,
-  });
-  setOidcCookie(res, "code_verifier", codeVerifier);
-  setOidcCookie(res, "nonce", nonce);
-  setOidcCookie(res, "state", state);
-  setOidcCookie(res, "return_to", returnTo);
-  res.redirect(redirectTo.href);
+const failure = { error: "تعذر تسجيل الدخول أو استخدام الرابط" };
+const registrationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false,
+  message: { error: "طلبات كثيرة، حاول لاحقاً" },
 });
-
-// OIDC can supply additional query parameters not expressed in the API schema.
-router.get("/callback", async (req: Request, res: Response) => {
-  const config = await getOidcConfig();
-  const callbackUrl = `${getOrigin(req)}/api/callback`;
-  const codeVerifier = req.cookies?.code_verifier;
-  const nonce = req.cookies?.nonce;
-  const expectedState = req.cookies?.state;
-  if (!codeVerifier || !expectedState || !nonce) {
-    res.redirect("/api/login");
+router.post("/auth/register", registrationLimiter, async (req, res) => {
+  const parsed = RegisterAccountBody.strict().safeParse(req.body);
+  if (!parsed.success || !parsed.data.name.trim() || !passwordIsValid(parsed.data.password)) {
+    res.status(400).json({ error: "تحقق من الاسم والبريد وكلمة المرور: 12 حرفاً على الأقل و72 بايت كحد أقصى" });
     return;
   }
-  const currentUrl = new URL(
-    `${callbackUrl}?${new URL(req.url, `http://${req.headers.host}`).searchParams}`,
-  );
-  let tokens: oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers;
+  const email = normalizeEmail(parsed.data.email);
+  const name = parsed.data.name.trim();
+  const passwordHash = await hashPassword(parsed.data.password);
   try {
-    tokens = await oidc.authorizationCodeGrant(config, currentUrl, {
-      pkceCodeVerifier: codeVerifier,
-      expectedNonce: nonce,
-      expectedState,
-      idTokenExpected: true,
+    const available = await transaction(async c => {
+      // This is the existing cooperative's entry screen, not tenant onboarding.
+      // Never accept a client-supplied tenant, role, permission or stable ID.
+      const coop = await c.query("SELECT id FROM cooperatives WHERE id=1 FOR UPDATE");
+      if (!coop.rowCount) return false;
+      if (!await hasCredentialedAdmin(c, 1)) return "setup-required";
+      const existing = await c.query(`SELECT 1 FROM credentials WHERE email=$1
+        UNION ALL SELECT 1 FROM users WHERE lower(trim(email))=$1 LIMIT 1`, [email]);
+      // Preserve old identities and credentials, and avoid exposing account existence.
+      if (existing.rowCount) return true;
+      const id = randomUUID();
+      await c.query("INSERT INTO users(id,first_name) VALUES($1,$2)", [id,name]);
+      await c.query("INSERT INTO credentials(user_id,email,password_hash) VALUES($1,$2,$3)", [id,email,passwordHash]);
+      await c.query(`INSERT INTO cooperative_memberships(user_id,cooperative_id,name,role,permissions,active)
+        VALUES($1,1,$2,'pending','[]'::jsonb,true)`, [id,name]);
+      await audit(c,{id,name,cooperativeId:1},"account.request","account",id,null,
+        {name,email,role:"pending",permissions:[],identityVerified:false});
+      return true;
     });
-  } catch {
-    res.redirect("/api/login");
-    return;
+    if (available === "setup-required") { res.status(409).json({ error: "يجب إكمال إعداد مدير التعاونية أولاً" }); return; }
+    if (!available) { res.status(503).json({ error: "إعداد التعاونية غير مكتمل. تواصل مع مسؤول النظام" }); return; }
+    res.status(202).json({ok:true});
+  } catch (error) {
+    // Concurrent administrative creation with the same normalized email is
+    // indistinguishable from an existing account; never modify that account.
+    if ((error as {code?:string})?.code === "23505") { res.status(202).json({ok:true}); return; }
+    throw error;
   }
-  const returnTo = getSafeReturnTo(req.cookies?.return_to);
-  for (const name of ["code_verifier", "nonce", "state", "return_to"]) {
-    res.clearCookie(name, { path: "/", httpOnly: true, secure: true, sameSite: "lax" });
+});
+router.get("/auth/user", (req, res) => { res.json({ user: req.user ?? null }); });
+router.post("/auth/login", authLimiter, async (req, res) => {
+  const email = typeof req.body?.email === "string" ? normalizeEmail(req.body.email) : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!email || email.length > 254 || !password || Buffer.byteLength(password) > 72) {
+    res.status(401).json(failure); return;
   }
-  const claims = tokens.claims();
-  if (!claims) {
-    res.redirect("/api/login");
-    return;
-  }
-  const dbUser = await upsertUser(claims as unknown as Record<string, unknown>);
-  const now = Math.floor(Date.now() / 1000);
-  const sessionData: SessionData = {
-    user: {
-      id: dbUser.id, email: dbUser.email, firstName: dbUser.firstName,
-      lastName: dbUser.lastName, profileImageUrl: dbUser.profileImageUrl,
-    },
-    access_token: tokens.access_token,
-    refresh_token: tokens.refresh_token,
-    expires_at: tokens.expiresIn() ? now + tokens.expiresIn()! : claims.exp,
-  };
-  const oldSid = getSessionId(req);
-  if (oldSid) await deleteSession(oldSid);
-  const sid = await createSession(sessionData);
+  const { rows } = await pool.query("SELECT user_id,password_hash FROM credentials WHERE email=$1", [email]);
+  const credential = rows[0];
+  const valid = await verifyPassword(password, credential?.password_hash ?? dummyHash);
+  if (!valid || !credential?.password_hash) { res.status(401).json(failure); return; }
+  const sid = await transaction(async c => {
+    // Lock credentials so resets/disables cannot race a freshly issued session.
+    const membership = await c.query("SELECT active FROM cooperative_memberships WHERE user_id=$1 FOR UPDATE", [credential.user_id]);
+    const { rows } = await c.query("SELECT password_hash FROM credentials WHERE user_id=$1 FOR UPDATE", [credential.user_id]);
+    if (!membership.rows[0]?.active || rows[0]?.password_hash !== credential.password_hash) return null;
+    const oldSid = getSessionId(req);
+    if (oldSid) await c.query("DELETE FROM sessions WHERE sid=$1", [hashToken(oldSid)]);
+    return createSession(credential.user_id, c);
+  });
+  if (!sid) { res.status(401).json(failure); return; }
   setSessionCookie(res, sid);
-  res.redirect(returnTo);
+  res.json({ user: await loadIdentity(credential.user_id) });
 });
-
-router.get("/logout", async (req: Request, res: Response) => {
-  const sid = getSessionId(req);
-  await clearSession(res, sid);
-  const config = await getOidcConfig();
-  const origin = getOrigin(req);
-  const returnTo = getSafeReturnTo(req.query.returnTo);
-  const postLogoutRedirectUrl = new URL(returnTo, `${origin}/`).href;
-  const endSessionUrl = oidc.buildEndSessionUrl(config, {
-    client_id: process.env.REPL_ID!,
-    post_logout_redirect_uri: postLogoutRedirectUrl,
+router.post("/auth/logout", async (req, res) => {
+  await clearSession(res, getSessionId(req));
+  res.json({ ok: true });
+});
+router.post("/auth/password", authLimiter, async (req, res) => {
+  const { token, password } = req.body ?? {};
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token) || !passwordIsValid(password)) {
+    res.status(400).json({ error: "رابط غير صالح أو كلمة مرور غير مناسبة (12 حرفاً على الأقل، 72 بايت كحد أقصى)" }); return;
+  }
+  const passwordHash = await hashPassword(password);
+  const ok = await transaction(async c => {
+    // Consistent lock order with administrator reset: membership, credential, token.
+    const lookup = await c.query(`SELECT t.user_id,m.cooperative_id FROM account_tokens t
+      JOIN cooperative_memberships m ON m.user_id=t.user_id WHERE t.token_hash=$1`, [hashToken(token)]);
+    const userId = lookup.rows[0]?.user_id;
+    if (!userId) return false;
+    await c.query("SELECT id FROM cooperatives WHERE id=$1 FOR UPDATE", [lookup.rows[0].cooperative_id]);
+    const membership = await c.query("SELECT * FROM cooperative_memberships WHERE user_id=$1 FOR UPDATE", [userId]);
+    if (!membership.rows[0]?.active) return false;
+    await c.query("SELECT user_id FROM credentials WHERE user_id=$1 FOR UPDATE", [userId]);
+    const consumed = await c.query(`UPDATE account_tokens SET consumed_at=now()
+      WHERE token_hash=$1 AND purpose IN ('activation','reset')
+      AND consumed_at IS NULL AND expires_at>now() RETURNING user_id`, [hashToken(token)]);
+    if (!consumed.rowCount) return false;
+    await c.query("UPDATE credentials SET password_hash=$1 WHERE user_id=$2", [passwordHash, userId]);
+    await c.query("UPDATE account_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL", [userId]);
+    await revokeSessions(c, userId);
+    const m = membership.rows[0];
+    await audit(c, { id: userId, name: m.name, cooperativeId: m.cooperative_id }, "password.set", "account", userId, null, null);
+    return true;
   });
-  res.redirect(endSessionUrl.href);
+  if (!ok) { res.status(400).json(failure); return; }
+  await clearSession(res, getSessionId(req));
+  res.json({ ok: true });
 });
-
-router.post("/mobile-auth/token-exchange", async (req: Request, res: Response) => {
-  const parsed = ExchangeMobileAuthorizationCodeBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Missing or invalid required parameters" });
-    return;
-  }
-  const { code, code_verifier, redirect_uri, state, nonce } = parsed.data;
-  try {
-    const config = await getOidcConfig();
-    const callbackUrl = new URL(redirect_uri);
-    callbackUrl.searchParams.set("code", code);
-    callbackUrl.searchParams.set("state", state);
-    callbackUrl.searchParams.set("iss", ISSUER_URL);
-    const tokens = await oidc.authorizationCodeGrant(config, callbackUrl, {
-      pkceCodeVerifier: code_verifier,
-      expectedNonce: nonce ?? undefined,
-      expectedState: state,
-      idTokenExpected: true,
-    });
-    const claims = tokens.claims();
-    if (!claims) {
-      res.status(401).json({ error: "No claims in ID token" });
-      return;
-    }
-    const dbUser = await upsertUser(claims as unknown as Record<string, unknown>);
-    const now = Math.floor(Date.now() / 1000);
-    const sessionData: SessionData = {
-      user: {
-        id: dbUser.id, email: dbUser.email, firstName: dbUser.firstName,
-        lastName: dbUser.lastName, profileImageUrl: dbUser.profileImageUrl,
-      },
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-      expires_at: tokens.expiresIn() ? now + tokens.expiresIn()! : claims.exp,
-    };
-    const sid = await createSession(sessionData);
-    res.setHeader("Cache-Control", "no-store");
-    res.json(ExchangeMobileAuthorizationCodeResponse.parse({ token: sid }));
-  } catch (err) {
-    req.log.error(getSafeErrorMetadata(err), "Mobile token exchange error");
-    res.status(500).json({ error: "Token exchange failed" });
-  }
-});
-
-router.post("/mobile-auth/logout", async (req: Request, res: Response) => {
-  const sid = getSessionId(req);
-  if (sid) await deleteSession(sid);
-  res.json(LogoutMobileSessionResponse.parse({ success: true }));
-});
-
 export default router;

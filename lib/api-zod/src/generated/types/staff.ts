@@ -11,4 +11,6 @@ export interface Staff {
   id: string;
   name: string;
   role: StaffRole;
+  permissions?: string[];
+  cooperativeId?: number;
 }

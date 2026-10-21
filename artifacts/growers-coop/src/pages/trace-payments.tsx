@@ -15,7 +15,7 @@ export default function Payments() {
   const g = s.growers.find((x) => x.id === growerId);
   const led = g ? ledger(s, g.id) : [];
   const owed = led.filter((l) => l.balance > 0);
-  const allowed = can(s.currentUser.role, "pay");
+  const allowed = can(s.currentUser, "finance");
   const current = s.payments.filter((p) => !isLegacy(p) && p.growerId === growerId);
   const legacyAll = s.payments.filter(isLegacy);
   const seasons = Array.from(new Set(s.payments.map((p) => p.season).filter((x): x is string => !!x))).sort();
@@ -50,7 +50,7 @@ export default function Payments() {
       {!g ? <Empty title="اختر مزارعاً" body="يظهر هنا كشف الحساب الحالي: التوريدات المعتمدة، الدفعات، والرصيد لكل عملة." /> : (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
-            <Panel title={`كشف ${g.name} — سير العمل الحالي`} aside={<a href={`/api/growertrace/exports/statement/${g.id}`} download className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 px-3 py-1.5 text-xs font-medium text-primary hover:bg-accent" data-testid="link-download-statement"><Download className="size-3.5" />تنزيل CSV</a>}>
+            <Panel title={`كشف ${g.name} — سير العمل الحالي`} aside={can(s.currentUser, "export") && <a href={`/api/growertrace/exports/statement/${g.id}`} download className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 px-3 py-1.5 text-xs font-medium text-primary hover:bg-accent" data-testid="link-download-statement"><Download className="size-3.5" />تنزيل CSV</a>}>
               {led.length === 0 ? <p className="text-sm text-muted-foreground">لا مستحقات حالية — تنشأ عند اعتماد توريدات جديدة لهذا المزارع.</p> :
                 <div className="grid gap-3 sm:grid-cols-2">{led.map((l) => (
                   <div key={l.currency} className="num rounded-lg bg-muted/60 p-4" data-testid={`ledger-${l.currency}`}>

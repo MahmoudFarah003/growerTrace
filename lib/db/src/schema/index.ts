@@ -20,3 +20,4 @@
 export * from "./auth";
 export * from "./trace";
 export * from "./cooperative";
+export * from "./identity";

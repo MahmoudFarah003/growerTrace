@@ -10,7 +10,7 @@ export default function Pricing() {
   const [f, setF] = useState({ crop: "", grade: "", unitPrice: "", currency: "", effectiveFrom: today() });
   const [err, setErr] = useState({} as Record<string, string>);
   const [confirm, setConfirm] = useState(false);
-  const admin = can(s.currentUser.role, "admin");
+  const admin = can(s.currentUser, "admin");
   const crops = Array.from(new Set(s.deliveries.map((d) => d.crop)));
 
   function validate(e: FormEvent) {

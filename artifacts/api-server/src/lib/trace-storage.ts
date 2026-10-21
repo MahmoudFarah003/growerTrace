@@ -17,7 +17,8 @@ export async function lockBusinessTables(client: Client) {
   await client.query("LOCK TABLE growers, buyer_crm, deliveries, payments, shipments, shipment_deliveries IN SHARE ROW EXCLUSIVE MODE");
 }
 
-export async function readRelationalState(client: Client, metadata: Partial<Ledger>): Promise<Ledger> {
+export async function readRelationalState(client: Client, metadata: Partial<Ledger>, cooperativeId = 1): Promise<Ledger> {
+  if (!Number.isSafeInteger(cooperativeId) || cooperativeId < 1) throw new DomainError("تعاونية غير صالحة");
   for (const key of businessKeys) {
     if (metadata[key]?.length) throw new DomainError("توجد سجلات أعمال في التخزين القديم؛ يلزم ترحيلها قبل المتابعة", 503);
   }
@@ -25,18 +26,18 @@ export async function readRelationalState(client: Client, metadata: Partial<Ledg
     ...initialLedger(), version: metadata.version ?? 0, staff: metadata.staff ?? [],
     prices: metadata.prices ?? [], audit: metadata.audit ?? [], requests: metadata.requests ?? [],
   };
-  const growers = await client.query("SELECT grower_id,grower_name,village,hectares,workflow FROM growers ORDER BY grower_id");
+  const growers = await client.query("SELECT grower_id,grower_name,village,hectares,workflow FROM growers WHERE cooperative_id=$1 ORDER BY grower_id", [cooperativeId]);
   s.growers = growers.rows.map(r => ({
-    id: String(r.grower_id), name: r.grower_name, village: r.village ?? "", phone: r.workflow?.phone ?? "",
+    ...(r.workflow ?? {}), id: String(r.grower_id), name: r.grower_name, village: r.village ?? "", phone: r.workflow?.phone ?? "", legacy: !r.workflow,
     ...(r.hectares == null ? {} : { hectares: Number(r.hectares) }),
   }));
-  const buyers = await client.query("SELECT buyer_id,buyer_name,country,contract_status,requires_certification,contact_email,notes FROM buyer_crm ORDER BY buyer_id");
+  const buyers = await client.query("SELECT buyer_id,buyer_name,country,contract_status,requires_certification,contact_email,notes FROM buyer_crm WHERE cooperative_id=$1 ORDER BY buyer_id", [cooperativeId]);
   s.buyers = buyers.rows.map(r => ({
     id: String(r.buyer_id), name: r.buyer_name, country: r.country ?? "",
     contractStatus: r.contract_status ?? "", requiresCertification: r.requires_certification ?? false,
     contactEmail: r.contact_email ?? "", notes: r.notes ?? "",
   }));
-  const deliveries = await client.query("SELECT delivery_id,grower_id,delivery_date::text,gross_weight_kg,grade,grader_name,legible,notes,workflow FROM deliveries ORDER BY delivery_id");
+  const deliveries = await client.query("SELECT delivery_id,grower_id,delivery_date::text,gross_weight_kg,grade,grader_name,legible,notes,workflow FROM deliveries WHERE cooperative_id=$1 ORDER BY delivery_id", [cooperativeId]);
   s.deliveries = deliveries.rows.map(r => {
     const w = r.workflow;
     return {
@@ -50,7 +51,7 @@ export async function readRelationalState(client: Client, metadata: Partial<Ledg
       ...(r.legible == null ? {} : { legible: r.legible }),
     };
   });
-  const payments = await client.query("SELECT payment_id,grower_id,season,calculated_share_kg,amount_ils,paid_date::text,dispute_flag,dispute_notes,workflow FROM payments ORDER BY payment_id");
+  const payments = await client.query("SELECT payment_id,grower_id,season,calculated_share_kg,amount_ils,paid_date::text,dispute_flag,dispute_notes,workflow FROM payments WHERE cooperative_id=$1 ORDER BY payment_id", [cooperativeId]);
   s.payments = payments.rows.map(r => {
     const w = r.workflow;
     return {
@@ -66,8 +67,8 @@ export async function readRelationalState(client: Client, metadata: Partial<Ledg
       ...(r.calculated_share_kg == null ? {} : { calculatedShareKg: Number(r.calculated_share_kg) }),
     };
   });
-  const links = await client.query("SELECT shipment_id,delivery_id,allocated_weight_kg FROM shipment_deliveries ORDER BY shipment_id,delivery_id");
-  const shipments = await client.query("SELECT shipment_id,ship_date::text,buyer_id,destination_country,total_weight_kg,certification_required,workflow FROM shipments ORDER BY shipment_id");
+  const links = await client.query("SELECT shipment_id,delivery_id,allocated_weight_kg FROM shipment_deliveries WHERE cooperative_id=$1 ORDER BY shipment_id,delivery_id", [cooperativeId]);
+  const shipments = await client.query("SELECT shipment_id,ship_date::text,buyer_id,destination_country,total_weight_kg,certification_required,workflow FROM shipments WHERE cooperative_id=$1 ORDER BY shipment_id", [cooperativeId]);
   s.shipments = shipments.rows.map(r => ({
     number: `LEGACY-S-${r.shipment_id}`, status: "preparing", actor: "", at: "",
     ...(r.workflow ?? {}), id: String(r.shipment_id), legacy: !r.workflow,
@@ -96,7 +97,8 @@ const tables = {
 } as const;
 
 /** Write only command changes. Source historical columns are never rewritten. */
-export async function persistRelationalState(client: Client, before: Ledger, s: Ledger) {
+export async function persistRelationalState(client: Client, before: Ledger, s: Ledger, cooperativeId = 1) {
+  if (!Number.isSafeInteger(cooperativeId) || cooperativeId < 1) throw new DomainError("تعاونية غير صالحة");
   const ids = new Map<string, string>();
   for (const key of businessKeys) {
     const existing = new Set(before[key].map(row => row.id));
@@ -120,48 +122,56 @@ export async function persistRelationalState(client: Client, before: Ledger, s: 
     for (const line of sh.lines) line.deliveryId = mapped(line.deliveryId);
   }
   for (const audit of s.audit) audit.entityId = mapped(audit.entityId);
-  for (const g of s.growers.filter(g => !before.growers.some(old => old.id === g.id))) {
-    await client.query("INSERT INTO growers(grower_id,grower_name,village,hectares,workflow) VALUES($1,$2,$3,$4,$5::jsonb)",
-      [g.id,g.name,g.village,g.hectares ?? null,JSON.stringify({phone:g.phone})]);
+  for (const g of s.growers) {
+    const old = before.growers.find(old => old.id === g.id);
+    const workflow = extension(g, ["id","name","village","hectares","legacy"]);
+    if (!old) {
+      await client.query("INSERT INTO growers(grower_id,grower_name,village,hectares,workflow,cooperative_id) VALUES($1,$2,$3,$4,$5::jsonb,$6)",
+        [g.id,g.name,g.village,g.hectares ?? null,workflow,cooperativeId]);
+    } else if (JSON.stringify(old) !== JSON.stringify(g)) {
+      if ((old as typeof old & {legacy?: boolean}).legacy) throw new DomainError("لا يجوز الكتابة فوق مصدر تاريخي");
+      await client.query("UPDATE growers SET grower_name=$2,village=$3,hectares=$4,workflow=$5::jsonb WHERE grower_id=$1 AND cooperative_id=$6",
+        [g.id,g.name,g.village,g.hectares ?? null,workflow,cooperativeId]);
+    }
   }
   for (const b of s.buyers.filter(b => !before.buyers.some(old => old.id === b.id))) {
-    await client.query("INSERT INTO buyer_crm(buyer_id,buyer_name,country,contract_status,requires_certification,contact_email,notes) VALUES($1,$2,$3,$4,$5,$6,$7)",
-      [b.id,b.name,b.country,b.contractStatus,b.requiresCertification,b.contactEmail,b.notes]);
+    await client.query("INSERT INTO buyer_crm(buyer_id,buyer_name,country,contract_status,requires_certification,contact_email,notes,cooperative_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+      [b.id,b.name,b.country,b.contractStatus,b.requiresCertification,b.contactEmail,b.notes,cooperativeId]);
   }
   const deliverySource = ["id","growerId","weight","date","legacy","legacyGrade","legacyGrader","legacyNotes","legible"];
   for (const d of s.deliveries) {
     const old = before.deliveries.find(old => old.id === d.id);
     if (!old) {
-      await client.query("INSERT INTO deliveries(delivery_id,grower_id,delivery_date,gross_weight_kg,workflow) VALUES($1,$2,$3,$4,$5::jsonb)",
-        [d.id,d.growerId,d.date,d.weight,extension(d,deliverySource)]);
+      await client.query("INSERT INTO deliveries(delivery_id,grower_id,delivery_date,gross_weight_kg,workflow,cooperative_id) VALUES($1,$2,$3,$4,$5::jsonb,$6)",
+        [d.id,d.growerId,d.date,d.weight,extension(d,deliverySource),cooperativeId]);
     } else if (JSON.stringify(old) !== JSON.stringify(d)) {
       if (old.legacy) throw new DomainError("لا يجوز الكتابة فوق مصدر تاريخي");
       const evaluation = d.evaluations.at(-1);
-      await client.query("UPDATE deliveries SET workflow=$2::jsonb,grade=$3,grader_name=$4 WHERE delivery_id=$1",
-        [d.id,extension(d,deliverySource),evaluation?.grade ?? null,evaluation?.actor ?? null]);
+      await client.query("UPDATE deliveries SET workflow=$2::jsonb,grade=$3,grader_name=$4,grower_id=$5,delivery_date=$6,gross_weight_kg=$7 WHERE delivery_id=$1 AND cooperative_id=$8",
+        [d.id,extension(d,deliverySource),evaluation?.grade ?? null,evaluation?.actor ?? null,d.growerId,d.date,d.weight,cooperativeId]);
     }
   }
   for (const p of s.payments.filter(p => !before.payments.some(old => old.id === p.id))) {
     const workflow = {currency:p.currency, ...(p.currency === "ILS" ? {} : {foreignAmount:p.amount}),
       method:p.method,reference:p.reference,actor:p.actor,at:p.at,paidConfirmed:p.paidConfirmed === true};
-    await client.query("INSERT INTO payments(payment_id,grower_id,season,amount_ils,paid_date,dispute_flag,workflow) VALUES($1,$2,$3,$4,$5,false,$6::jsonb)",
-      [p.id,p.growerId,p.season,p.currency === "ILS" ? p.amount : null,p.date,JSON.stringify(workflow)]);
+    await client.query("INSERT INTO payments(payment_id,grower_id,season,amount_ils,paid_date,dispute_flag,workflow,cooperative_id) VALUES($1,$2,$3,$4,$5,false,$6::jsonb,$7)",
+      [p.id,p.growerId,p.season,p.currency === "ILS" ? p.amount : null,p.date,JSON.stringify(workflow),cooperativeId]);
   }
   const shipmentSource = ["id","buyerId","buyer","destination","date","lines","legacy","certificationRequired","reportedWeight"];
   for (const sh of s.shipments) {
     const old = before.shipments.find(old => old.id === sh.id);
     if (!old) {
-      await client.query("INSERT INTO shipments(shipment_id,ship_date,buyer_id,destination_country,total_weight_kg,certification_required,workflow) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)",
+      await client.query("INSERT INTO shipments(shipment_id,ship_date,buyer_id,destination_country,total_weight_kg,certification_required,workflow,cooperative_id) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8)",
         [sh.id,sh.date,sh.buyerId,sh.destination,sh.lines.reduce((n,l) => n + Math.round(l.weight * 1000),0)/1000,
-          sh.certificationRequired ?? null,extension(sh,shipmentSource)]);
+          sh.certificationRequired ?? null,extension(sh,shipmentSource),cooperativeId]);
       for (const line of sh.lines) {
         if (line.allocationUnknown) throw new DomainError("لا يمكن إنشاء تخصيص بوزن مجهول");
-        await client.query("INSERT INTO shipment_deliveries(shipment_id,delivery_id,allocated_weight_kg) VALUES($1,$2,$3)",
-          [sh.id,line.deliveryId,line.weight]);
+        await client.query("INSERT INTO shipment_deliveries(shipment_id,delivery_id,allocated_weight_kg,cooperative_id) VALUES($1,$2,$3,$4)",
+          [sh.id,line.deliveryId,line.weight,cooperativeId]);
       }
     } else if (JSON.stringify(old) !== JSON.stringify(sh)) {
       if (old.legacy) throw new DomainError("لا يجوز تغيير حالة شحنة تاريخية غير موثقة");
-      await client.query("UPDATE shipments SET workflow=$2::jsonb WHERE shipment_id=$1", [sh.id,extension(sh,shipmentSource)]);
+      await client.query("UPDATE shipments SET workflow=$2::jsonb WHERE shipment_id=$1 AND cooperative_id=$3", [sh.id,extension(sh,shipmentSource),cooperativeId]);
     }
   }
 }

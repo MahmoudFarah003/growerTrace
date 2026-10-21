@@ -11,8 +11,10 @@ export type TraceCommandAction = typeof TraceCommandAction[keyof typeof TraceCom
 
 export const TraceCommandAction = {
   addGrower: 'addGrower',
+  editGrower: 'editGrower',
   addBuyer: 'addBuyer',
   addDelivery: 'addDelivery',
+  editDelivery: 'editDelivery',
   evaluate: 'evaluate',
   approveDelivery: 'approveDelivery',
   addPrice: 'addPrice',

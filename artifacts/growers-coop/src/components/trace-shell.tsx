@@ -1,95 +1,92 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, LogIn, Hourglass, RefreshCw } from "lucide-react";
-import { useGetTraceState, getGetTraceStateQueryKey } from "@workspace/api-client-react";
-import { TraceProvider, roleLabel } from "@/lib/trace";
+import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, Hourglass, RefreshCw, ShieldOff } from "lucide-react";
+import { useGetTraceState, getGetTraceStateQueryKey, useGetManagerSetupStatus, getGetManagerSetupStatusQueryKey } from "@workspace/api-client-react";
+import { useAuth } from "@/lib/auth";
+import { Splash, Mark } from "@/components/auth-visuals";
+import { LoginPanel } from "@/pages/login";
+import { ManagerSetupPanel } from "@/pages/setup";
+
+export { Splash, Mark, darkInput } from "@/components/auth-visuals";
+import { TraceProvider, roleLabel, can, permLabel, type Perm } from "@/lib/trace";
 import { Btn, Skeleton } from "@/components/trace-ui";
 import { cn } from "@/lib/utils";
 
-const nav = [
+const allNav: { href: string; label: string; icon: typeof LayoutGrid; perm?: Perm[] }[] = [
   { href: "/", label: "لوحة التشغيل", icon: LayoutGrid },
   { href: "/growers", label: "المزارعون", icon: Users },
   { href: "/deliveries", label: "التوريدات", icon: Truck },
-  { href: "/pricing", label: "الأسعار المعتمدة", icon: Scale },
-  { href: "/payments", label: "المستحقات والدفعات", icon: Wallet },
-  { href: "/shipments", label: "الشحنات", icon: Ship },
-  { href: "/buyers", label: "المشترون", icon: Building2 },
-  { href: "/staff", label: "الفريق والصلاحيات", icon: ShieldCheck },
-  { href: "/audit", label: "سجل التدقيق", icon: ScrollText },
+  { perm: ["approval", "finance"], href: "/pricing", label: "الأسعار المعتمدة", icon: Scale },
+  { perm: ["finance"], href: "/payments", label: "المستحقات والدفعات", icon: Wallet },
+  { perm: ["shipping"], href: "/shipments", label: "الشحنات", icon: Ship },
+  { perm: ["shipping"], href: "/buyers", label: "المشترون", icon: Building2 },
+  { perm: ["admin"], href: "/staff", label: "الحساب والموظفون", icon: ShieldCheck },
+  { perm: ["admin"], href: "/audit", label: "سجل التدقيق", icon: ScrollText },
 ];
 
-function Mark({ className = "size-9" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 40 40" className={className} aria-hidden>
-      <path d="M17 7h6l-1 4h-4z" fill="hsl(78 30% 50%)" />
-      <circle cx="20" cy="23" r="13" fill="hsl(352 72% 56%)" />
-      {[[15, 20], [21, 18], [26, 22], [17, 27], [23, 28]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.2" fill="hsl(350 80% 85%)" />)}
-    </svg>
-  );
-}
-
-function Splash({ children }: { children: ReactNode }) {
-  return (
-    <div dir="rtl" className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-sidebar px-4 text-sidebar-foreground">
-      <div className="pointer-events-none absolute -left-32 -top-32 size-[28rem] rounded-full bg-sidebar-primary/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -right-20 size-[30rem] rounded-full bg-[hsl(78_30%_40%/.18)] blur-3xl" />
-      <div className="rise relative w-full max-w-md rounded-2xl border border-sidebar-border bg-sidebar-accent/50 p-8 backdrop-blur">{children}</div>
-    </div>
-  );
-}
-
-function useAuthUser() {
-  const [u, setU] = useState(null as null | { firstName?: string; lastName?: string; email?: string });
-  useEffect(() => { fetch("/api/auth/user", { credentials: "include" }).then((r) => r.ok ? r.json() : null).then((j) => setU(j?.user ?? null)).catch(() => setU(null)); }, []);
-  return u;
-}
-
-function Login() {
-  return (
-    <Splash>
-      <Mark className="size-14" />
-      <h1 className="mt-5 text-3xl font-bold tracking-tight text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></h1>
-      <div className="font-display mt-2 text-base text-sidebar-primary">تعاونية تل الرمانة</div>
-      <p className="mt-3 text-sm leading-relaxed opacity-75">سجل تشغيلي واحد للفريق: من ميزان الاستلام إلى التقييم والسعر المعتمد ثم المستحقات والشحن — كل خطوة باسم من قام بها.</p>
-      <a href="/api/login?returnTo=/" data-testid="link-login" className="mt-7 flex h-11 items-center justify-center gap-2 rounded-lg bg-sidebar-primary font-medium text-sidebar-primary-foreground transition hover:brightness-110"><LogIn className="size-4" />تسجيل الدخول</a>
-      <p className="mt-4 text-xs opacity-50">أول من يسجّل الدخول يصبح مديراً؛ البقية ينتظرون تعيين الصلاحية.</p>
-    </Splash>
-  );
-}
-
 function Pending() {
-  const u = useAuthUser();
+  const { user, logout, retry } = useAuth();
   return (
     <Splash>
       <Hourglass className="size-10 text-sidebar-primary" />
-      <h1 className="font-display mt-4 text-2xl text-[hsl(36_40%_96%)]">بانتظار تعيين الصلاحية</h1>
+      <h1 className="font-display mt-4 text-2xl text-[hsl(36_40%_96%)]">الحساب بانتظار موافقة المدير</h1>
       <p className="mt-3 text-sm leading-relaxed opacity-75">
-        {u ? <>مرحباً {[u.firstName, u.lastName].filter(Boolean).join(" ") || u.email}. </> : null}
-        تم تسجيل حسابك. اطلب من مدير التعاونية تعيين دورك (استلام، تقييم، محاسبة أو شحن) من صفحة الفريق، ثم حدّث الصفحة.
+        {user ? <>مرحباً {user.name || user.email}. </> : null}
+        لا يمكنك الوصول إلى أي بيانات تشغيلية بعد. يجب أن يتحقق مدير التعاونية من هويتك ويعيّن دورك وصلاحياتك؛ تواصل معه مباشرة ثم اضغط تحقق مجدداً.
       </p>
       <div className="mt-6 flex gap-2">
-        <button onClick={() => location.reload()} data-testid="button-reload" className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground"><RefreshCw className="size-4" />تحقق مجدداً</button>
-        <a href="/api/logout" data-testid="link-logout" className="flex h-10 items-center gap-2 rounded-lg border border-sidebar-border px-4 text-sm"><LogOut className="size-4" />خروج</a>
+        <button onClick={retry} data-testid="button-reload" className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground"><RefreshCw className="size-4" />تحقق مجدداً</button>
+        <button onClick={() => void logout()} data-testid="button-logout-pending" className="flex h-10 items-center gap-2 rounded-lg border border-sidebar-border px-4 text-sm"><LogOut className="size-4" />خروج</button>
       </div>
     </Splash>
   );
 }
 
+/** route-level protection: renders a locked panel instead of the page if no permission */
+export function Guard({ perm, children }: { perm: Perm[]; children: ReactNode }) {
+  const { user } = useAuth();
+  if (!can(user, ...perm)) return (
+    <div className="rise mx-auto mt-10 max-w-md rounded-xl border bg-card p-8 text-center" data-testid="status-forbidden">
+      <ShieldOff className="mx-auto size-8 text-primary" />
+      <div className="font-display mt-3 text-xl">هذه الصفحة خارج صلاحياتك</div>
+      <p className="mt-2 text-sm text-muted-foreground">تتطلب: {perm.map((p) => permLabel[p]).join(" أو ")}. اطلبها من مدير التعاونية.</p>
+      <Link href="/" className="mt-4 inline-block text-sm text-primary hover:underline">العودة للوحة التشغيل</Link>
+    </div>
+  );
+  return <>{children}</>;
+}
+
 export function TraceShell({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  if (auth.loading) return loadingSplash;
+  if (auth.error) return <Splash><div className="font-display text-xl">تعذر التحقق من الجلسة</div><button onClick={auth.retry} data-testid="button-retry-auth" className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm text-sidebar-primary-foreground"><RefreshCw className="size-4" />إعادة المحاولة</button></Splash>;
+  if (!auth.user) return <AnonGate />;
+  if (!can(auth.user, "read")) return <Pending />;
+  return <Shell key={auth.user.id}>{children}</Shell>;
+}
+
+const loadingSplash = <Splash><Mark className="size-12" /><div className="mt-5 h-4 w-40 animate-pulse rounded bg-sidebar-border" /><div className="mt-3 h-3 w-56 animate-pulse rounded bg-sidebar-border/70" /></Splash>;
+
+/** anonymous visitors: manager activation first while the existing cooperative has no active manager */
+function AnonGate() {
+  const st = useGetManagerSetupStatus({ query: { queryKey: getGetManagerSetupStatusQueryKey(), retry: 1, staleTime: 15000 } });
+  if (st.isLoading) return loadingSplash;
+  if (st.error || !st.data) return <Splash><div className="font-display text-xl">تعذر التحقق من حالة التعاونية</div><p className="mt-2 text-sm opacity-70">لا يمكن تحديد ما إذا كان حساب المدير مفعّلاً. تحقق من الاتصال.</p><button onClick={() => void st.refetch()} data-testid="button-retry-setup-status" className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm text-sidebar-primary-foreground"><RefreshCw className="size-4" />إعادة المحاولة</button><Link href="/login" className="mt-3 block text-center text-xs text-sidebar-primary hover:underline" data-testid="link-login-fallback">لدي حساب — تسجيل الدخول</Link></Splash>;
+  if (st.data.setupRequired) return <ManagerSetupPanel cooperativeName={st.data.cooperativeName} setupVerified={st.data.setupVerified} />;
+  return <LoginPanel setupRequired={false} cooperativeName={st.data.cooperativeName} />;
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const { user, logout, loggingOut } = useAuth();
   const q = useGetTraceState({ query: { queryKey: getGetTraceStateQueryKey(), refetchInterval: 30000, retry: false } });
   const [loc] = useLocation();
   const [open, setOpen] = useState(false);
-  const status = (q.error as { status?: number } | null)?.status;
-  if (status === 401) return <Login />;
-  if (status === 403) return <Pending />;
-  if (q.data?.currentUser.role === "pending") return <Pending />;
-
-  const user = q.data?.currentUser;
+  const nav = allNav.filter((n) => !n.perm || can(user, ...n.perm));
   const side = (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-3 px-5 py-5">
         <Mark />
-        <div><div className="text-lg font-bold leading-tight text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></div><div className="mt-1 text-xs opacity-70">تعاونية تل الرمانة</div></div>
+        <div><div className="text-lg font-bold leading-tight text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></div><div className="mt-1 text-xs opacity-70">{user?.cooperativeName}</div></div>
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="التنقل الرئيسي">
         {nav.map((n) => {
@@ -106,8 +103,8 @@ export function TraceShell({ children }: { children: ReactNode }) {
       {user && (
         <div className="m-3 rounded-lg border border-sidebar-border p-3 text-xs">
           <div className="font-medium text-[hsl(36_40%_96%)]" data-testid="text-current-user">{user.name}</div>
-          <div className="mt-0.5 opacity-60">{roleLabel[user.role]}</div>
-          <a href="/api/logout" data-testid="link-signout" className="mt-2 inline-flex items-center gap-1.5 text-sidebar-primary hover:underline"><LogOut className="size-3" />تسجيل الخروج</a>
+          <div className="mt-0.5 opacity-60"><bdi dir="ltr">{user.email}</bdi> · {roleLabel[user.role]}</div>
+          <button onClick={() => void logout()} disabled={loggingOut} data-testid="button-signout" className="mt-2 inline-flex items-center gap-1.5 text-sidebar-primary hover:underline disabled:opacity-50"><LogOut className="size-3" />{loggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}</button>
         </div>
       )}
     </div>
@@ -121,7 +118,7 @@ export function TraceShell({ children }: { children: ReactNode }) {
       <div className="lg:pr-60">
         <div className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/85 px-4 py-2.5 backdrop-blur lg:hidden">
           <button onClick={() => setOpen(true)} data-testid="button-menu" aria-label="القائمة" className="rounded-md p-2 hover:bg-muted"><Menu className="size-5" /></button>
-          <div><div className="font-bold leading-tight"><bdi dir="ltr">GrowerTrace</bdi></div><div className="mt-0.5 text-xs text-muted-foreground">تعاونية تل الرمانة</div></div>
+          <div><div className="font-bold leading-tight"><bdi dir="ltr">GrowerTrace</bdi></div><div className="mt-0.5 text-xs text-muted-foreground">{user?.cooperativeName}</div></div>
         </div>
         <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">
           {q.isLoading ? <Skeleton /> : q.data ? (

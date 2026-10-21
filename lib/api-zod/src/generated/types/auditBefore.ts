@@ -6,9 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type BeginBrowserLoginParams = {
-/**
- * Relative path to redirect to after login.
- */
-returnTo?: string;
-};
+export type AuditBefore = { [key: string]: unknown };

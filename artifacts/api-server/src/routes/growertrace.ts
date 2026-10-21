@@ -7,9 +7,12 @@ import { requireAuth } from "../middlewares/authMiddleware";
 import { applyCommand, DomainError, initialLedger, type Ledger } from "../lib/trace-domain";
 import { traceCsv } from "../lib/trace-export";
 import { ledgerMetadata, lockBusinessTables, readRelationalState, persistRelationalState } from "../lib/trace-storage";
+import { audit, sameOrigin } from "../lib/auth";
+import { effectivePermissions } from "../lib/permissions";
 
 const router = Router();
 router.use("/growertrace", requireAuth);
+router.use("/growertrace", sameOrigin);
 // All ledger mutations are serialized on one row, including idempotency keys,
 // payment balance checks and shipment allocations. This prevents overspending
 // or over-allocation across simultaneous requests.
@@ -17,35 +20,31 @@ async function withLedger<T>(req: Request, action: (s: Ledger, user: Staff) => T
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("INSERT INTO trace_ledgers(id,data) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(ledgerMetadata(initialLedger()))]);
-    const result = await client.query("SELECT data FROM trace_ledgers WHERE id=1 FOR UPDATE");
+    const tenant = req.user!.cooperativeId;
+    // Same lock order as account administration: disablement/permission changes
+    // cannot race a command that has already loaded an older identity.
+    await client.query("SELECT id FROM cooperatives WHERE id=$1 FOR UPDATE", [tenant]);
+    const membership = await client.query("SELECT * FROM cooperative_memberships WHERE user_id=$1 AND cooperative_id=$2 AND active=true", [req.user!.id,tenant]);
+    const member = membership.rows[0];
+    if (!member) throw new DomainError("الحساب غير مفعل",403);
+    const user: Staff = {id:member.user_id,name:member.name,role:member.role,cooperativeId:tenant,permissions:effectivePermissions(member.role,member.permissions)};
+    if (!user.permissions!.includes("read")) throw new DomainError("لا تملك صلاحية الاطلاع",403);
+    await client.query("INSERT INTO trace_ledgers(id,data) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING", [tenant,JSON.stringify(ledgerMetadata(initialLedger()))]);
+    const result = await client.query("SELECT data FROM trace_ledgers WHERE id=$1 FOR UPDATE",[tenant]);
     await lockBusinessTables(client);
-    let s = await readRelationalState(client,result.rows[0].data);
-    const auth = req.user!;
-    let user = s.staff.find(u => u.id === auth.id);
-    if (!user) {
-      user = {id:auth.id,name:[auth.firstName,auth.lastName].filter(Boolean).join(" ") || auth.email || auth.id,role:s.staff.length ? "pending" : "admin"};
-      s.staff.push(user);
-      s.version += 1;
-      s.audit.push({id:crypto.randomUUID(),action:"staffJoined",entityId:user.id,actor:user.name,at:new Date().toISOString(),details:user.role});
-      // Persist new pending staff so an administrator can approve them even
-      // though their operational-state request is forbidden below.
-      await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=1",[JSON.stringify(ledgerMetadata(s))]);
-      if (user.role === "pending") {
-        await client.query("COMMIT");
-        throw new DomainError("الحساب بانتظار تفعيل صلاحياته من مدير التعاونية",403);
-      }
-    }
-    if (user.role === "pending") throw new DomainError("الحساب بانتظار موافقة مدير التعاونية",403);
+    let s = await readRelationalState(client,result.rows[0].data,tenant);
     if (command) {
       const before = structuredClone(s);
       applyCommand(s,user,command);
-      await persistRelationalState(client,before,s);
+      await persistRelationalState(client,before,s,tenant);
+      for (const event of s.audit.slice(before.audit.length)) {
+        await audit(client,{id:user.id,name:user.name,cooperativeId:tenant},event.action,"business",event.entityId,event.before ?? null,event.after ?? {details:event.details});
+      }
       // Project from persisted rows, not transient UUIDs or rounded SQL inputs.
-      s = await readRelationalState(client,ledgerMetadata(s));
+      s = await readRelationalState(client,ledgerMetadata(s),tenant);
     }
     const output = action(s,user);
-    await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=1",[JSON.stringify(ledgerMetadata(s))]);
+    await client.query("UPDATE trace_ledgers SET data=$1::jsonb WHERE id=$2",[JSON.stringify(ledgerMetadata(s)),tenant]);
     await client.query("COMMIT");
     return output;
   } catch(error) {
@@ -54,7 +53,17 @@ async function withLedger<T>(req: Request, action: (s: Ledger, user: Staff) => T
   } finally { client.release(); }
 }
 function publicState(s: Ledger, user: Staff): TraceState {
-  const { requests: _requests, ...state } = s;
+  const { requests: _requests, ...state } = structuredClone(s);
+  const has = (p: string) => user.permissions!.includes(p);
+  if (!has("admin")) { state.staff = []; state.audit = []; }
+  if (!has("finance") && !has("admin")) state.payments = [];
+  if (!has("approval") && !has("finance") && !has("admin")) {
+    state.prices = [];
+    for (const d of state.deliveries) {
+      delete d.amount; delete d.currency; delete d.unitPrice; delete d.pricingId;
+    }
+  }
+  if (!has("shipping") && !has("admin")) { state.buyers = []; state.shipments = []; }
   return GetTraceStateResponse.parse({...state, currentUser:user});
 }
 function fail(res: import("express").Response, req: Request, error: unknown) {
@@ -83,7 +92,11 @@ router.post("/growertrace/commands", async (req,res) => {
 router.get("/growertrace/exports/:kind/:id", async(req,res) => {
   try {
     const {kind,id} = req.params;
-    const csv = await withLedger(req,(s) => traceCsv(s,String(kind),String(id)));
+    const csv = await withLedger(req,(s,user) => {
+      if (!user.permissions!.includes("export") || !user.permissions!.includes(kind === "shipment" ? "shipping" : "finance"))
+        throw new DomainError("لا تملك صلاحية تصدير هذه البيانات",403);
+      return traceCsv(s,String(kind),String(id));
+    });
     res.set({"Content-Type":"text/csv; charset=utf-8","Cache-Control":"no-store",
       "Content-Disposition":`attachment; filename="growertrace-${kind === "shipment" ? "shipment" : "statement"}.csv"`});
     res.send(csv);

@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AuditAfter } from './auditAfter';
+import type { AuditBefore } from './auditBefore';
 
 export interface Audit {
   id: string;
@@ -13,4 +15,8 @@ export interface Audit {
   actor: string;
   at: string;
   details: string;
+  actorId?: string;
+  cooperativeId?: number;
+  before?: AuditBefore;
+  after?: AuditAfter;
 }

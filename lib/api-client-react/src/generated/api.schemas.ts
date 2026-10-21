@@ -5,6 +5,62 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ManagerSetupStatus {
+  setupRequired: boolean;
+  cooperativeName: string;
+  setupVerified: boolean;
+}
+
+export interface ManagerSetupInput {
+  /**
+     * Optional legacy private-link token; normally authorization comes from the secure HttpOnly setup cookie.
+     * @minLength 43
+     * @maxLength 43
+     */
+  token?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * Maximum 72 UTF-8 bytes.
+     * @minLength 12
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export interface AccountRegistration {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * Maximum 72 UTF-8 bytes.
+     * @minLength 12
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export type AccountRole = typeof AccountRole[keyof typeof AccountRole];
+
+
+export const AccountRole = {
+  admin: 'admin',
+  receiver: 'receiver',
+  evaluator: 'evaluator',
+  accountant: 'accountant',
+  shipping: 'shipping',
+  pending: 'pending',
+} as const;
+
 export interface AuthUser {
   id: string;
   /** @nullable */
@@ -15,33 +71,130 @@ export interface AuthUser {
   lastName: string | null;
   /** @nullable */
   profileImageUrl: string | null;
+  name: string;
+  role: AccountRole;
+  cooperativeId: number;
+  cooperativeName?: string;
+  permissions: string[];
 }
 
 export interface AuthUserEnvelope {
   user: AuthUser | null;
 }
 
-export interface MobileTokenExchangeRequest {
-  /** @minLength 1 */
-  code: string;
-  /** @minLength 1 */
-  code_verifier: string;
-  /** @minLength 1 */
-  redirect_uri: string;
-  /** @minLength 1 */
-  state: string;
-  /** @minLength 1 */
-  nonce?: string;
+export interface AuthenticatedUserEnvelope {
+  user: AuthUser;
 }
 
-export interface MobileTokenExchangeSuccess {
+export interface PasswordLoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface AccountPasswordRequest {
+  /** @minLength 1 */
   token: string;
+  /**
+     * Must also be at most 72 UTF-8 bytes, as enforced by the password-hashing implementation.
+     * @minLength 12
+     * @maxLength 128
+     */
+  password: string;
 }
 
-export const LogoutSuccessValue = {
-  success: true,
+export const AccountSuccessValue = {
+  ok: true,
 } as const;
-export type LogoutSuccess = typeof LogoutSuccessValue;
+export type AccountSuccess = typeof AccountSuccessValue;
+
+export type CooperativeProfileProfile = { [key: string]: unknown };
+
+export interface CooperativeProfile {
+  id: number;
+  name: string;
+  profile: CooperativeProfileProfile;
+}
+
+export interface CooperativeEnvelope {
+  cooperative: CooperativeProfile;
+}
+
+export type UpdateCooperativeRequestProfile = { [key: string]: unknown };
+
+export interface UpdateCooperativeRequest {
+  name: string;
+  profile: UpdateCooperativeRequestProfile;
+}
+
+export interface Employee {
+  userId: string;
+  /** @nullable */
+  email: string | null;
+  name: string;
+  role: AccountRole;
+  permissions: string[];
+  active: boolean;
+  hasPassword: boolean;
+}
+
+export interface EmployeesEnvelope {
+  employees: Employee[];
+}
+
+export interface CreateEmployeeRequest {
+  email: string;
+  name: string;
+  role: AccountRole;
+  permissions?: string[];
+}
+
+export interface UpdateEmployeeRequest {
+  name?: string;
+  role?: AccountRole;
+  permissions?: string[];
+  active?: boolean;
+}
+
+export interface EmployeeCreatedEnvelope {
+  userId: string;
+  activationUrl: string;
+}
+
+export interface ActivationLinkResponse {
+  activationUrl: string;
+}
+
+/**
+ * @nullable
+ */
+export type AccountAuditEventBefore = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type AccountAuditEventAfter = { [key: string]: unknown } | null;
+
+export interface AccountAuditEvent {
+  id: number;
+  cooperativeId: number;
+  /** @nullable */
+  actorId: string | null;
+  /** @nullable */
+  actorName: string | null;
+  action: string;
+  entityType: string;
+  /** @nullable */
+  entityId: string | null;
+  /** @nullable */
+  before: AccountAuditEventBefore;
+  /** @nullable */
+  after: AccountAuditEventAfter;
+  createdAt: string;
+}
+
+export interface AccountAuditEnvelope {
+  events: AccountAuditEvent[];
+}
 
 export interface ErrorEnvelope {
   error: string;
@@ -52,8 +205,10 @@ export type TraceCommandAction = typeof TraceCommandAction[keyof typeof TraceCom
 
 export const TraceCommandAction = {
   addGrower: 'addGrower',
+  editGrower: 'editGrower',
   addBuyer: 'addBuyer',
   addDelivery: 'addDelivery',
+  editDelivery: 'editDelivery',
   evaluate: 'evaluate',
   approveDelivery: 'approveDelivery',
   addPrice: 'addPrice',
@@ -88,6 +243,8 @@ export interface Staff {
   id: string;
   name: string;
   role: StaffRole;
+  permissions?: string[];
+  cooperativeId?: number;
 }
 
 export interface Grower {
@@ -96,6 +253,7 @@ export interface Grower {
   village: string;
   phone: string;
   hectares?: number;
+  legacy?: boolean;
 }
 
 export interface Buyer {
@@ -212,6 +370,10 @@ export interface Shipment {
   reportedWeight?: number;
 }
 
+export type AuditBefore = { [key: string]: unknown };
+
+export type AuditAfter = { [key: string]: unknown };
+
 export interface Audit {
   id: string;
   action: string;
@@ -219,6 +381,10 @@ export interface Audit {
   actor: string;
   at: string;
   details: string;
+  actorId?: string;
+  cooperativeId?: number;
+  before?: AuditBefore;
+  after?: AuditAfter;
 }
 
 export interface TraceState {
@@ -234,29 +400,9 @@ export interface TraceState {
   audit: Audit[];
 }
 
+export type AuditEvent = Audit;
+
 export interface HealthStatus {
   status: string;
 }
-
-/**
- * Opaque session token, Bearer <sid>.
- */
-export type AuthorizationSessionHeaderParameter = string;
-
-export type BeginBrowserLoginParams = {
-/**
- * Relative path to redirect to after login.
- */
-returnTo?: string;
-};
-
-export type HandleBrowserLoginCallbackParams = {
-code?: string;
-state?: string;
-iss?: string;
-};
-
-export type LogoutBrowserSessionParams = {
-returnTo?: string;
-};
 

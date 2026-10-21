@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { Check, ArrowLeft } from "lucide-react";
-import { useTrace, accepted, isLegacy, remaining, ledger, kg, money, dt, actionLabel } from "@/lib/trace";
+import { useTrace, accepted, isLegacy, remaining, ledger, kg, money, dt, actionLabel, can } from "@/lib/trace";
 import { PageHead, Panel, Status } from "@/components/trace-ui";
 import { cn } from "@/lib/utils";
 
@@ -66,16 +66,16 @@ export default function Overview() {
           ))}
           <div className="text-xs text-muted-foreground">توريدات معتمدة متاحة للشحن: <span className="num font-medium text-foreground">{shippable.length}</span></div>
         </Panel>
-        <Panel title="المستحقات حسب العملة">
+        {can(s.currentUser, "finance") && <Panel title="المستحقات حسب العملة">
           {Object.keys(bal).length === 0 ? <p className="text-sm text-muted-foreground">لا مستحقات بعد — تنشأ عند اعتماد التوريد بسعر.</p> :
             <div className="space-y-3">{Object.entries(bal).map(([c, v]) => (
               <div key={c} className="rounded-lg bg-muted/60 p-3 text-sm" data-testid={`balance-${c}`}>
                 <div className="font-display text-base">{c}</div>
                 <div className="num mt-1 grid grid-cols-3 gap-1 text-xs"><span>مستحق<br /><b>{money(v.due, "")}</b></span><span>مدفوع<br /><b>{money(v.paid, "")}</b></span><span>رصيد<br /><b className="text-primary">{money(v.due - v.paid, "")}</b></span></div>
               </div>))}</div>}
-        </Panel>
+        </Panel>}
       </div>
-      <Panel title="آخر النشاطات" className="mt-6" aside={<Link href="/audit" className="text-xs text-primary hover:underline">السجل الكامل</Link>}>
+      <Panel title="آخر النشاطات" className="mt-6" aside={can(s.currentUser, "admin") && <Link href="/audit" className="text-xs text-primary hover:underline">السجل الكامل</Link>}>
         {s.audit.length === 0 ? <p className="text-sm text-muted-foreground">لم تُسجّل أي عملية بعد.</p> :
           <ul className="space-y-2 text-sm">{[...s.audit].reverse().slice(0, 6).map((a) => (
             <li key={a.id} className="flex flex-wrap gap-x-3"><span className="num text-xs text-muted-foreground">{dt(a.at)}</span><b>{actionLabel[a.action] ?? a.action}</b><span className="text-muted-foreground">{a.actor} — {a.details}</span></li>))}</ul>}

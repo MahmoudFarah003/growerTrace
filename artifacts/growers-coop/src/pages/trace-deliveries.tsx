@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
-import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck, Archive } from "lucide-react";
-import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, hasAccepted, lastGrade, allocated, round2, isLegacy, known, UNKNOWN } from "@/lib/trace";
+import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck, Archive, Pencil } from "lucide-react";
+import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, hasAccepted, lastGrade, allocated, round2, isLegacy, known, UNKNOWN, type XDelivery } from "@/lib/trace";
 import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls } from "@/components/trace-ui";
 
 export function Deliveries() {
@@ -9,7 +9,7 @@ export function Deliveries() {
   const [f, setF] = useState({ growerId: "", crop: "", weight: "", date: today() });
   const [err, setErr] = useState({} as Record<string, string>);
   const [filter, setFilter] = useState("all");
-  const allowed = can(s.currentUser.role, "receive");
+  const allowed = can(s.currentUser, "deliveries.create");
   const crops = Array.from(new Set([...s.deliveries.map((d) => d.crop).filter(Boolean), ...s.prices.map((p) => p.crop)]));
 
   async function submit(e: FormEvent) {
@@ -35,7 +35,7 @@ export function Deliveries() {
             <form onSubmit={submit} className="space-y-3" noValidate>
               <Field id="d-grower" label="المزارع" error={err.growerId}>
                 <select id="d-grower" className={inputCls} value={f.growerId} onChange={(e) => setF({ ...f, growerId: e.target.value })} data-testid="select-delivery-grower">
-                  <option value="">— اختر —</option>{s.growers.map((g) => <option key={g.id} value={g.id}>{g.name} · {g.village}</option>)}
+                  <option value="">— اختر —</option>{s.growers.filter((g) => !isLegacy(g)).map((g) => <option key={g.id} value={g.id}>{g.name} · {g.village}</option>)}
                 </select></Field>
               <Field id="d-crop" label="المحصول" error={err.crop}><input id="d-crop" list="crops" className={inputCls} value={f.crop} onChange={(e) => setF({ ...f, crop: e.target.value })} data-testid="input-delivery-crop" /><datalist id="crops">{crops.map((c) => <option key={c} value={c} />)}</datalist></Field>
               <Field id="d-weight" label="الوزن القائم (كغ)" error={err.weight}><input id="d-weight" dir="ltr" inputMode="decimal" className={inputCls} value={f.weight} onChange={(e) => setF({ ...f, weight: e.target.value })} data-testid="input-delivery-weight" /></Field>
@@ -135,7 +135,7 @@ export function DeliveryDetail() {
                   <div className="text-xs text-muted-foreground">{x.actor} · {dt(x.at)}{x.reason && <> — {x.reason}</>}</div>
                 </li>))}</ol>}
           </Panel>
-          <Panel title="التسعير والاعتماد">
+          {can(s.currentUser, "finance", "approval") && <Panel title="التسعير والاعتماد">
             {d.status === "approved" ? (
               <div className="rounded-lg bg-secondary/50 p-4 text-sm">
                 <div className="flex items-center gap-2 font-medium"><Lock className="size-4" />لقطة سعر ثابتة لا تتغير</div>
@@ -143,7 +143,7 @@ export function DeliveryDetail() {
                 <div className="mt-1 text-xs text-muted-foreground">اعتمده {d.approvedBy} في {dt(d.approvedAt ?? "")}</div>
               </div>
             ) : <p className="text-sm text-muted-foreground">لم يُعتمد بعد. الاعتماد يثبت السعر وينشئ مستحق المزارع ويقفل السجل.</p>}
-          </Panel>
+          </Panel>}
           </>}
           <Panel title="الشحنات المرتبطة">
             {ships.length === 0 ? <p className="text-sm text-muted-foreground">لم يُخصّص لأي شحنة.</p> :
@@ -151,7 +151,7 @@ export function DeliveryDetail() {
                 <li key={sh.id} className="flex items-center justify-between py-2"><Link href={`/shipments/${sh.id}`} className="text-primary hover:underline">{sh.number} · {s.buyers?.find((b) => b.id === sh.buyerId)?.name || sh.buyer || UNKNOWN}</Link>
                   <span className="num flex items-center gap-2">{sh.lines.some((l) => l.deliveryId === d.id && l.allocationUnknown) ? <Unknown /> : kg(sh.lines.filter((l) => l.deliveryId === d.id).reduce((a, l) => a + l.weight, 0))} {isLegacy(sh) ? <Historical /> : <Status s={sh.status} />}</span></li>))}</ul>}
           </Panel>
-          <Panel title={`دفعات المزارع (${payments.length})`} aside={<Link href={`/payments?grower=${d.growerId}`} className="text-xs text-primary hover:underline">كشف الحساب</Link>}>
+          {can(s.currentUser, "finance") && <Panel title={`دفعات المزارع (${payments.length})`} aside={<Link href={`/payments?grower=${d.growerId}`} className="text-xs text-primary hover:underline">كشف الحساب</Link>}>
             {payments.length === 0 ? <p className="text-sm text-muted-foreground">لا دفعات مسجلة لهذا المزارع.</p> :
               <ul className="num divide-y text-sm">{payments.map((p) => <li key={p.id} className="flex justify-between py-2"><span>{p.date} · {p.method}</span><b>{money(p.amount, p.currency)}</b></li>)}</ul>}
             {oldPayments.length > 0 && (
@@ -159,10 +159,13 @@ export function DeliveryDetail() {
                 <div className="mb-2 flex items-center gap-2 text-xs font-medium"><Historical />مواسم سابقة — غير مُسوّاة مع المستحقات الحالية</div>
                 <ul className="num divide-y text-sm">{oldPayments.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{p.season || UNKNOWN} · {p.date || UNKNOWN}{p.disputeFlag ? <span className="text-destructive"> · متنازع</span> : null}</span><span>{p.recordedAmount != null ? money(p.recordedAmount, p.currency || "") : <Unknown />} <span className="text-xs text-muted-foreground">{p.paidConfirmed === true ? "مؤكد الدفع" : p.paidConfirmed === false ? "غير مدفوع/غير مؤكد" : ""}</span></span></li>)}</ul>
               </div>)}
-          </Panel>
+          </Panel>}
         </div>
         <div className="space-y-6">
-          {!legacy && d.status !== "approved" && can(s.currentUser.role, "evaluate") && (
+          {!legacy && d.status === "received" && d.evaluations.length === 0 && can(s.currentUser, "deliveries.edit") && <EditDelivery key={d.id + d.weight + d.crop + d.date + d.growerId} d={d} />}
+          {!legacy && d.status !== "received" && can(s.currentUser, "deliveries.edit") && (
+            <Panel title="التعديل مقفل"><p className="text-sm text-muted-foreground">يمكن تعديل التوريد فقط قبل تقييمه. بعد التقييم أو الاعتماد يبقى السجل كما هو حفاظاً على الأثر.</p></Panel>)}
+          {!legacy && d.status !== "approved" && can(s.currentUser, "evaluation") && (
             <Panel title={isRevision ? "مراجعة التقييم" : "تقييم التوريد"}>
               <form onSubmit={evaluate} className="space-y-3" noValidate>
                 <Field id="e-grade" label="الدرجة" error={evErr.grade} hint="نص حر — يجب أن يطابق درجة السعر المعتمد"><input id="e-grade" list="grades" className={inputCls} value={ev.grade} onChange={(e) => setEv({ ...ev, grade: e.target.value })} data-testid="input-eval-grade" /><datalist id="grades">{grades.map((g) => <option key={g} value={g} />)}</datalist></Field>
@@ -172,7 +175,7 @@ export function DeliveryDetail() {
               </form>
             </Panel>
           )}
-          {!legacy && d.status === "evaluated" && can(s.currentUser.role, "evaluate") && (
+          {!legacy && d.status === "evaluated" && can(s.currentUser, "approval") && (
             <Panel title="اعتماد بسعر">
               {prices.length === 0 ? <Empty title="لا سعر مطابق" body={`يلزم سعر معتمد لـ ${d.crop} / ${grade} ساري من ${d.date} أو قبله.`} href="/pricing" cta="الأسعار" /> : (
                 <div className="space-y-3">
@@ -193,5 +196,38 @@ export function DeliveryDetail() {
         </div>
       </div>
     </div>
+  );
+}
+
+function EditDelivery({ d }: { d: XDelivery }) {
+  const { state: s, run, pending } = useTrace();
+  const [f, setF] = useState({ growerId: d.growerId, crop: d.crop, weight: String(d.weight), date: d.date });
+  const [err, setErr] = useState({} as Record<string, string>);
+  const growers = s.growers.filter((g) => !isLegacy(g));
+  const dirty = f.growerId !== d.growerId || f.crop !== d.crop || f.weight !== String(d.weight) || f.date !== d.date;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const er: Record<string, string> = {}; const w = Number(f.weight);
+    if (!f.growerId) er.growerId = "اختر المزارع";
+    if (!f.crop.trim()) er.crop = "المحصول مطلوب";
+    if (!(w > 0) || !decimals(f.weight, 2)) er.weight = "وزن موجب بخانتين عشريتين كحد أقصى";
+    if (!isDate(f.date)) er.date = "تاريخ بصيغة YYYY-MM-DD";
+    setErr(er); if (Object.keys(er).length) return;
+    await run("editDelivery", { deliveryId: d.id, growerId: f.growerId, crop: f.crop.trim(), weight: w, date: f.date });
+  }
+  return (
+    <Panel title="تصحيح بيانات الاستلام">
+      <p className="mb-3 text-xs text-muted-foreground">متاح فقط قبل التقييم. كل تعديل يُسجّل في سجل التدقيق بالقيم السابقة والجديدة.</p>
+      <form onSubmit={submit} className="space-y-3" noValidate>
+        <Field id="ed-grower" label="المزارع" error={err.growerId}>
+          <select id="ed-grower" className={inputCls} value={f.growerId} onChange={(e) => setF({ ...f, growerId: e.target.value })} data-testid="select-edit-delivery-grower">
+            {growers.map((g) => <option key={g.id} value={g.id}>{g.name} · {g.village}</option>)}
+          </select></Field>
+        <Field id="ed-crop" label="المحصول" error={err.crop}><input id="ed-crop" className={inputCls} value={f.crop} onChange={(e) => setF({ ...f, crop: e.target.value })} data-testid="input-edit-delivery-crop" /></Field>
+        <Field id="ed-weight" label="الوزن القائم (كغ)" error={err.weight}><input id="ed-weight" dir="ltr" inputMode="decimal" className={inputCls} value={f.weight} onChange={(e) => setF({ ...f, weight: e.target.value })} data-testid="input-edit-delivery-weight" /></Field>
+        <Field id="ed-date" label="تاريخ الاستلام" error={err.date}><input id="ed-date" type="date" className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="input-edit-delivery-date" /></Field>
+        <Btn type="submit" disabled={pending || !dirty} className="w-full" data-testid="button-save-delivery"><Pencil className="size-4" />حفظ التصحيح</Btn>
+      </form>
+    </Panel>
   );
 }

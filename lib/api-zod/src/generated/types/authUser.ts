@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AccountRole } from './accountRole';
 
 export interface AuthUser {
   id: string;
@@ -16,4 +17,9 @@ export interface AuthUser {
   lastName: string | null;
   /** @nullable */
   profileImageUrl: string | null;
+  name: string;
+  role: AccountRole;
+  cooperativeId: number;
+  cooperativeName?: string;
+  permissions: string[];
 }

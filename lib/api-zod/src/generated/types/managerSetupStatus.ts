@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type LogoutBrowserSessionParams = {
-returnTo?: string;
-};
+export interface ManagerSetupStatus {
+  setupRequired: boolean;
+  cooperativeName: string;
+  setupVerified: boolean;
+}

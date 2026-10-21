@@ -1,2 +1,4 @@
 - [JSX instrumentation](jsx-instrumentation.md) — explicit JSX generic arguments can break the preview transform; prefer inferred component types.
 - [GrowerTrace scope](growertrace-scope.md) — operational crop lifecycle and shipment provenance, not merely a numerical dashboard.
+- [Correction boundaries](correction-boundaries.md) — data-entry corrections must not rewrite the source identity or measurements underlying downstream facts.
+- [Account entry](account-entry-policy.md) — user wants account creation on the application screen; signup must not grant administrator authority.

@@ -9,93 +9,234 @@ import * as zod from 'zod';
 
 
 /**
- * @summary Get the currently authenticated user
+ * @summary Verify the original manager identity once before setting email credentials
  */
-export const GetCurrentAuthUserHeader = zod.object({
-  "Authorization": zod.string().optional().describe('Opaque session token, Bearer <sid>.')
+export const BeginManagerVerificationResponse = zod.void()
+
+
+/**
+ * @summary Validate the identity-provider callback and set a private setup cookie
+ */
+export const FinishManagerVerificationResponse = zod.void()
+
+
+/**
+ * @summary Determine whether the existing cooperative requires trusted manager activation
+ */
+export const GetManagerSetupStatusResponse = zod.object({
+  "setupRequired": zod.boolean(),
+  "cooperativeName": zod.string(),
+  "setupVerified": zod.boolean()
 })
 
+
+/**
+ * @summary Activate the verified existing manager using a private operator-issued token
+ */
+export const completeManagerSetupBodyTokenMin = 43;
+export const completeManagerSetupBodyTokenMax = 43;
+
+export const completeManagerSetupBodyNameMax = 200;
+
+export const completeManagerSetupBodyEmailMax = 254;
+
+export const completeManagerSetupBodyPasswordMin = 12;
+export const completeManagerSetupBodyPasswordMax = 128;
+
+
+
+export const CompleteManagerSetupBody = zod.object({
+  "token": zod.string().min(completeManagerSetupBodyTokenMin).max(completeManagerSetupBodyTokenMax).optional().describe('Optional legacy private-link token; normally authorization comes from the secure HttpOnly setup cookie.'),
+  "name": zod.string().min(1).max(completeManagerSetupBodyNameMax),
+  "email": zod.string().email().max(completeManagerSetupBodyEmailMax),
+  "password": zod.string().min(completeManagerSetupBodyPasswordMin).max(completeManagerSetupBodyPasswordMax).describe('Maximum 72 UTF-8 bytes.')
+})
+
+export const CompleteManagerSetupResponse = zod.object({
+  "ok": zod.literal(true)
+})
+
+
+/**
+ * @summary Request a pending cooperative account without granting operational access
+ */
+export const registerAccountBodyNameMax = 200;
+
+export const registerAccountBodyEmailMax = 254;
+
+export const registerAccountBodyPasswordMin = 12;
+export const registerAccountBodyPasswordMax = 128;
+
+
+
+export const RegisterAccountBody = zod.object({
+  "name": zod.string().min(1).max(registerAccountBodyNameMax),
+  "email": zod.string().email().max(registerAccountBodyEmailMax),
+  "password": zod.string().min(registerAccountBodyPasswordMin).max(registerAccountBodyPasswordMax).describe('Maximum 72 UTF-8 bytes.')
+})
+
+export const RegisterAccountResponse = zod.object({
+  "ok": zod.literal(true)
+})
+
+
+/**
+ * @summary Get the currently authenticated user
+ */
 export const GetCurrentAuthUserResponse = zod.object({
   "user": zod.union([zod.object({
   "id": zod.string(),
   "email": zod.string().email().nullable(),
   "firstName": zod.string().nullable(),
   "lastName": zod.string().nullable(),
-  "profileImageUrl": zod.string().nullable()
+  "profileImageUrl": zod.string().nullable(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "cooperativeId": zod.number().int(),
+  "cooperativeName": zod.string().optional(),
+  "permissions": zod.array(zod.string())
 }),zod.null()])
 })
 
 
 /**
- * @summary Start the browser OIDC login flow
+ * @summary Sign in with a private email and password account
  */
-export const BeginBrowserLoginQueryParams = zod.object({
-  "returnTo": zod.coerce.string().optional().describe('Relative path to redirect to after login.')
+export const LoginWithPasswordBody = zod.object({
+  "email": zod.string().email(),
+  "password": zod.string()
 })
 
-export const BeginBrowserLoginResponse = zod.void()
-
-
-/**
- * @summary Complete the browser OIDC login flow
- */
-export const HandleBrowserLoginCallbackQueryParams = zod.object({
-  "code": zod.coerce.string().optional(),
-  "state": zod.coerce.string().optional(),
-  "iss": zod.coerce.string().url().optional()
+export const LoginWithPasswordResponse = zod.object({
+  "user": zod.object({
+  "id": zod.string(),
+  "email": zod.string().email().nullable(),
+  "firstName": zod.string().nullable(),
+  "lastName": zod.string().nullable(),
+  "profileImageUrl": zod.string().nullable(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "cooperativeId": zod.number().int(),
+  "cooperativeName": zod.string().optional(),
+  "permissions": zod.array(zod.string())
 })
-
-export const HandleBrowserLoginCallbackResponse = zod.void()
-
-
-/**
- * @summary Clear the session and begin OIDC logout
- */
-export const logoutBrowserSessionQueryReturnToDefault = `/`;
-
-export const LogoutBrowserSessionQueryParams = zod.object({
-  "returnTo": zod.coerce.string().default(logoutBrowserSessionQueryReturnToDefault)
-})
-
-export const LogoutBrowserSessionHeader = zod.object({
-  "Authorization": zod.string().optional().describe('Opaque session token, Bearer <sid>.')
-})
-
-export const LogoutBrowserSessionResponse = zod.void()
-
-
-/**
- * @summary Exchange a mobile OIDC code for a session token
- */
-
-
-
-
-
-
-
-export const ExchangeMobileAuthorizationCodeBody = zod.object({
-  "code": zod.string().min(1),
-  "code_verifier": zod.string().min(1),
-  "redirect_uri": zod.string().url().min(1),
-  "state": zod.string().min(1),
-  "nonce": zod.string().min(1).optional()
-})
-
-export const ExchangeMobileAuthorizationCodeResponse = zod.object({
-  "token": zod.string()
 })
 
 
 /**
- * @summary Delete a mobile session token
+ * @summary Revoke the current session and clear its cookie
  */
-export const LogoutMobileSessionHeader = zod.object({
-  "Authorization": zod.string().optional().describe('Opaque session token, Bearer <sid>.')
+export const LogoutPasswordSessionResponse = zod.object({
+  "ok": zod.literal(true)
 })
 
-export const LogoutMobileSessionResponse = zod.object({
-  "success": zod.literal(true)
+
+/**
+ * @summary Consume an activation or reset token and set a password
+ */
+
+export const completeAccountPasswordBodyPasswordMin = 12;
+export const completeAccountPasswordBodyPasswordMax = 128;
+
+
+
+export const CompleteAccountPasswordBody = zod.object({
+  "token": zod.string().min(1),
+  "password": zod.string().min(completeAccountPasswordBodyPasswordMin).max(completeAccountPasswordBodyPasswordMax).describe('Must also be at most 72 UTF-8 bytes, as enforced by the password-hashing implementation.')
+})
+
+export const CompleteAccountPasswordResponse = zod.object({
+  "ok": zod.literal(true)
+})
+
+
+export const GetCooperativeProfileResponse = zod.object({
+  "cooperative": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "profile": zod.record(zod.string(), zod.unknown())
+})
+})
+
+
+export const UpdateCooperativeProfileBody = zod.object({
+  "name": zod.string(),
+  "profile": zod.record(zod.string(), zod.unknown())
+})
+
+export const UpdateCooperativeProfileResponse = zod.object({
+  "cooperative": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "profile": zod.record(zod.string(), zod.unknown())
+})
+})
+
+
+export const ListEmployeesResponse = zod.object({
+  "employees": zod.array(zod.object({
+  "userId": zod.string(),
+  "email": zod.string().email().nullable(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "permissions": zod.array(zod.string()),
+  "active": zod.boolean(),
+  "hasPassword": zod.boolean()
+}))
+})
+
+
+export const CreateEmployeeBody = zod.object({
+  "email": zod.string().email(),
+  "name": zod.string(),
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "permissions": zod.array(zod.string()).optional()
+})
+
+export const CreateEmployeeResponse = zod.object({
+  "userId": zod.string(),
+  "activationUrl": zod.string()
+})
+
+
+export const UpdateEmployeeParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const UpdateEmployeeBody = zod.object({
+  "name": zod.string().optional(),
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']).optional(),
+  "permissions": zod.array(zod.string()).optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpdateEmployeeResponse = zod.object({
+  "ok": zod.literal(true)
+})
+
+
+export const ResetEmployeePasswordParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const ResetEmployeePasswordResponse = zod.object({
+  "activationUrl": zod.string()
+})
+
+
+export const GetAccountAuditResponse = zod.object({
+  "events": zod.array(zod.object({
+  "id": zod.number().int(),
+  "cooperativeId": zod.number().int(),
+  "actorId": zod.string().nullable(),
+  "actorName": zod.string().nullable(),
+  "action": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string().nullable(),
+  "before": zod.record(zod.string(), zod.unknown()).nullable(),
+  "after": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.string()
+}))
 })
 
 
@@ -104,14 +245,17 @@ export const GetTraceStateResponse = zod.object({
   "currentUser": zod.object({
   "id": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending'])
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "permissions": zod.array(zod.string()).optional(),
+  "cooperativeId": zod.number().int().optional()
 }),
   "growers": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "village": zod.string(),
   "phone": zod.string(),
-  "hectares": zod.number().optional()
+  "hectares": zod.number().optional(),
+  "legacy": zod.boolean().optional()
 })),
   "buyers": zod.array(zod.object({
   "id": zod.string(),
@@ -201,7 +345,9 @@ export const GetTraceStateResponse = zod.object({
   "staff": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending'])
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "permissions": zod.array(zod.string()).optional(),
+  "cooperativeId": zod.number().int().optional()
 })),
   "audit": zod.array(zod.object({
   "id": zod.string(),
@@ -209,13 +355,17 @@ export const GetTraceStateResponse = zod.object({
   "entityId": zod.string(),
   "actor": zod.string(),
   "at": zod.string(),
-  "details": zod.string()
+  "details": zod.string(),
+  "actorId": zod.string().optional(),
+  "cooperativeId": zod.number().int().optional(),
+  "before": zod.record(zod.string(), zod.unknown()).optional(),
+  "after": zod.record(zod.string(), zod.unknown()).optional()
 }))
 })
 
 
 export const ExecuteTraceCommandBody = zod.object({
-  "action": zod.enum(['addGrower', 'addBuyer', 'addDelivery', 'evaluate', 'approveDelivery', 'addPrice', 'addPayment', 'createShipment', 'updateShipment', 'setStaff']),
+  "action": zod.enum(['addGrower', 'editGrower', 'addBuyer', 'addDelivery', 'editDelivery', 'evaluate', 'approveDelivery', 'addPrice', 'addPayment', 'createShipment', 'updateShipment', 'setStaff']),
   "payload": zod.record(zod.string(), zod.unknown()),
   "requestId": zod.string(),
   "version": zod.number().int()
@@ -226,14 +376,17 @@ export const ExecuteTraceCommandResponse = zod.object({
   "currentUser": zod.object({
   "id": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending'])
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "permissions": zod.array(zod.string()).optional(),
+  "cooperativeId": zod.number().int().optional()
 }),
   "growers": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "village": zod.string(),
   "phone": zod.string(),
-  "hectares": zod.number().optional()
+  "hectares": zod.number().optional(),
+  "legacy": zod.boolean().optional()
 })),
   "buyers": zod.array(zod.object({
   "id": zod.string(),
@@ -323,7 +476,9 @@ export const ExecuteTraceCommandResponse = zod.object({
   "staff": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
-  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending'])
+  "role": zod.enum(['admin', 'receiver', 'evaluator', 'accountant', 'shipping', 'pending']),
+  "permissions": zod.array(zod.string()).optional(),
+  "cooperativeId": zod.number().int().optional()
 })),
   "audit": zod.array(zod.object({
   "id": zod.string(),
@@ -331,7 +486,11 @@ export const ExecuteTraceCommandResponse = zod.object({
   "entityId": zod.string(),
   "actor": zod.string(),
   "at": zod.string(),
-  "details": zod.string()
+  "details": zod.string(),
+  "actorId": zod.string().optional(),
+  "cooperativeId": zod.number().int().optional(),
+  "before": zod.record(zod.string(), zod.unknown()).optional(),
+  "after": zod.record(zod.string(), zod.unknown()).optional()
 }))
 })
 
