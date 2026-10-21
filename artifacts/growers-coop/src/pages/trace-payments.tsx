@@ -15,6 +15,7 @@ const fmt = (n: number | null | undefined, d = 3) => n == null ? "—" : n.toLoc
 const kgv = (n: number | null | undefined) => n == null ? "غير مسجل" : `${fmt(n)} كغ`;
 const ils = (n: number | null | undefined) => n == null ? "غير مسجل" : `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ILS`;
 const rate = (n: number | null | undefined) => n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })} ILS/كغ`;
+const SHOW_DERIVED_RATE = false;
 
 export const statusAr: Record<OfficialReportGrower["status"], string> = { paid: "مسددة", unpaid: "غير مسددة", disputed: "متنازع عليها", unrecorded: "لا دفعة مسجلة" };
 const statusCls: Record<OfficialReportGrower["status"], string> = {
@@ -69,8 +70,8 @@ const csvCell = (v: unknown) => {
 function exportCsv(r: OfficialPaymentsReport, rows: OfficialReportGrower[]) {
   const lines: unknown[][] = [
     ["الموسم", r.season], ["نطاق التسليمات", `${r.dateFrom ?? ""} - ${r.dateTo ?? ""}`], [],
-    ["المزارع", "القرية", "الوزن الإجمالي (كغ)", "توزيع الدرجات", "الحصة (كغ)", "الفرق (كغ)", "المبلغ الرسمي (ILS)", "السعر الضمني (معلومة فقط)", "الحالة", "تاريخ الدفع", "ملاحظات النزاع", "سجلات غير مكتملة", "تحتاج مراجعة الدفع"],
-    ...rows.map((g) => [g.name, g.village ?? "", g.grossWeightKg ?? "", breakdownText(g), g.shareKg ?? "", g.differenceKg ?? "", g.amountIls ?? "", g.impliedRate ?? "", statusAr[g.status], g.paidDate ?? "", g.disputeNotes ?? "", g.incomplete ? "نعم" : "لا", g.paymentReview ? "نعم" : "لا"]),
+    ["المزارع", "القرية", "الوزن الإجمالي (كغ)", "توزيع الدرجات", "الحصة (كغ)", "الفرق (كغ)", "المبلغ الرسمي (ILS)", ...(SHOW_DERIVED_RATE ? ["السعر الضمني (معلومة فقط)"] : []), "الحالة", "تاريخ الدفع", "ملاحظات النزاع", "سجلات غير مكتملة", "تحتاج مراجعة الدفع"],
+    ...rows.map((g) => [g.name, g.village ?? "", g.grossWeightKg ?? "", breakdownText(g), g.shareKg ?? "", g.differenceKg ?? "", g.amountIls ?? "", ...(SHOW_DERIVED_RATE ? [g.impliedRate ?? ""] : []), statusAr[g.status], g.paidDate ?? "", g.disputeNotes ?? "", g.incomplete ? "نعم" : "لا", g.paymentReview ? "نعم" : "لا"]),
   ];
   const csv = "\uFEFF" + lines.map((l) => l.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -117,9 +118,9 @@ export default function Payments() {
           </Panel>
 
           <Panel title={`المزارعون — موسم ${r.season} (${rows.length})`}>
-            <p className="mb-3 flex items-start gap-2 text-xs text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />السعر الضمني = المبلغ ÷ الحصة، للعلم فقط وليس قاعدة تسعير.</p>
+            {SHOW_DERIVED_RATE && <p className="mb-3 flex items-start gap-2 text-xs text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />السعر الضمني = المبلغ ÷ الحصة، للعلم فقط وليس قاعدة تسعير.</p>}
             {rows.length === 0 ? <Empty title={onlyDisputed ? "لا نزاعات" : "لا مزارعين في هذا الموسم"} body={onlyDisputed ? "لا يوجد مزارع بحالة متنازع عليها ضمن هذا الموسم." : "لا توجد سجلات رسمية لهذا الموسم."} /> :
-              <Table head={["المزارع", "الوزن الإجمالي", "توزيع الدرجات", "الحصة", "الفرق", "المبلغ الرسمي", "السعر الضمني", "الحالة"]}>
+              <Table head={["المزارع", "الوزن الإجمالي", "توزيع الدرجات", "الحصة", "الفرق", "المبلغ الرسمي", ...(SHOW_DERIVED_RATE ? ["السعر الضمني"] : []), "الحالة"]}>
                 {rows.map((g) => {
                   const disputed = g.status === "disputed";
                   return (
@@ -135,7 +136,7 @@ export default function Payments() {
                       <td className="num px-3 py-2.5">{kgv(g.shareKg)}</td>
                       <td className="num px-3 py-2.5">{g.differenceKg == null ? "—" : `${fmt(g.differenceKg)} كغ`}<div className="mt-1 min-w-32 text-xs text-muted-foreground">{diffText(g)}</div></td>
                       <td className="num px-3 py-2.5 font-semibold">{ils(g.amountIls)}</td>
-                      <td className="num px-3 py-2.5 text-xs text-muted-foreground">{rate(g.impliedRate)}</td>
+                      {SHOW_DERIVED_RATE && <td className="num px-3 py-2.5 text-xs text-muted-foreground">{rate(g.impliedRate)}</td>}
                       <td className="px-3 py-2.5"><StatusPill s={g.status} />{disputed && g.disputeNotes && <div className="mt-1 max-w-[16rem] text-xs text-destructive">{g.disputeNotes}</div>}</td>
                     </tr>);
                 })}
@@ -256,7 +257,7 @@ export function PaymentDetail() {
             {[["الوزن الإجمالي", kgv(g.grossWeightKg)], ["الحصة الرسمية", kgv(g.shareKg)], ["الفرق", g.differenceKg == null ? "—" : `${fmt(g.differenceKg)} كغ`], ["المبلغ الرسمي", ils(g.amountIls)]].map(([k, v]) => (
               <div key={k} className="rounded-lg bg-muted/60 p-3"><div className="text-xs text-muted-foreground">{k}</div><div className="num font-display text-lg">{v}</div></div>))}
           </section>
-          <p className="text-sm text-muted-foreground">{diffText(g)} السعر الضمني {rate(g.impliedRate)} — للعلم فقط وليس قاعدة تسعير.</p>
+          <p className="text-sm text-muted-foreground">{diffText(g)}{SHOW_DERIVED_RATE && <> السعر الضمني {rate(g.impliedRate)} — للعلم فقط وليس قاعدة تسعير.</>}</p>
           <div><div className="mb-1 text-xs text-muted-foreground">توزيع الدرجات</div><Breakdown g={g} /></div>
 
           {missing.length > 0 && (

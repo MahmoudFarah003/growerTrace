@@ -3,6 +3,7 @@ import { Link, useParams } from "wouter";
 import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck, Archive, Pencil } from "lucide-react";
 import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, hasAccepted, lastGrade, allocated, round2, isLegacy, known, UNKNOWN, type XDelivery } from "@/lib/trace";
 import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls } from "@/components/trace-ui";
+import { LEGACY_TARIFF_ENABLED } from "@/lib/trace";
 
 export { QuickDeliveries as Deliveries, DeliveryReceipt } from "./trace-intake";
 export function OldDeliveries() {
@@ -136,7 +137,7 @@ export function DeliveryDetail() {
                   <div className="text-xs text-muted-foreground">{x.actor} · {dt(x.at)}{x.reason && <> — {x.reason}</>}</div>
                 </li>))}</ol>}
           </Panel>
-          {can(s.currentUser, "finance", "approval") && <Panel title="التسعير والاعتماد">
+          {LEGACY_TARIFF_ENABLED && can(s.currentUser, "finance", "approval") && <Panel title="التسعير والاعتماد">
             {d.status === "approved" ? (
               <div className="rounded-lg bg-secondary/50 p-4 text-sm">
                 <div className="flex items-center gap-2 font-medium"><Lock className="size-4" />لقطة سعر ثابتة لا تتغير</div>
@@ -152,7 +153,8 @@ export function DeliveryDetail() {
                 <li key={sh.id} className="flex items-center justify-between py-2"><Link href={`/shipments/${sh.id}`} className="text-primary hover:underline">{sh.number} · {s.buyers?.find((b) => b.id === sh.buyerId)?.name || sh.buyer || UNKNOWN}</Link>
                   <span className="num flex items-center gap-2">{sh.lines.some((l) => l.deliveryId === d.id && l.allocationUnknown) ? <Unknown /> : kg(sh.lines.filter((l) => l.deliveryId === d.id).reduce((a, l) => a + l.weight, 0))} {isLegacy(sh) ? <Historical /> : <Status s={sh.status} />}</span></li>))}</ul>}
           </Panel>
-          {can(s.currentUser, "finance") && <Panel title={`دفعات المزارع (${payments.length})`} aside={<Link href={`/payments?grower=${d.growerId}`} className="text-xs text-primary hover:underline">كشف الحساب</Link>}>
+          {!LEGACY_TARIFF_ENABLED && can(s.currentUser, "finance") && <Panel title="الدفعات الرسمية"><Link href={`/payments/${d.growerId}`} className="text-primary hover:underline">عرض الحصة والمبلغ الرسميين للمزارع</Link></Panel>}
+          {LEGACY_TARIFF_ENABLED && can(s.currentUser, "finance") && <Panel title={`دفعات المزارع (${payments.length})`} aside={<Link href={`/payments?grower=${d.growerId}`} className="text-xs text-primary hover:underline">كشف الحساب</Link>}>
             {payments.length === 0 ? <p className="text-sm text-muted-foreground">لا دفعات مسجلة لهذا المزارع.</p> :
               <ul className="num divide-y text-sm">{payments.map((p) => <li key={p.id} className="flex justify-between py-2"><span>{p.date} · {p.method}</span><b>{money(p.amount, p.currency)}</b></li>)}</ul>}
             {oldPayments.length > 0 && (
@@ -177,7 +179,7 @@ export function DeliveryDetail() {
               </form>
             </Panel>
           )}
-          {!legacy && d.status === "evaluated" && can(s.currentUser, "approval") && (
+          {LEGACY_TARIFF_ENABLED && !legacy && d.status === "evaluated" && can(s.currentUser, "approval") && (
             <Panel title="اعتماد بسعر">
               {prices.length === 0 ? <Empty title="لا سعر مطابق" body={`يلزم سعر معتمد لـ ${d.crop} / ${grade} ساري من ${d.date} أو قبله.`} href="/pricing" cta="الأسعار" /> : (
                 <div className="space-y-3">

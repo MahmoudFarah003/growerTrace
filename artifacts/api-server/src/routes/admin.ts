@@ -5,6 +5,7 @@ import { pool, type PoolClient } from "@workspace/db";
 import { requirePermission } from "../middlewares/authMiddleware";
 import { applicationOrigin, audit, issueToken, normalizeEmail, revokeSessions, transaction } from "../lib/auth";
 import { allPermissions, effectivePermissions, rolePermissions, roles } from "../lib/permissions";
+import { withoutLegacyMoney } from "../lib/official-money-policy";
 
 const router: IRouter = Router();
 router.use("/admin", requirePermission("admin"));
@@ -123,7 +124,7 @@ router.get("/admin/audit", async (req, res) => {
   const { rows } = await pool.query(`SELECT id,cooperative_id AS "cooperativeId",actor_id AS "actorId",
     actor_name AS "actorName",action,entity_type AS "entityType",entity_id AS "entityId",before,after,created_at AS "createdAt"
     FROM structured_audit WHERE cooperative_id=$1 ORDER BY id DESC LIMIT 200`, [req.user!.cooperativeId]);
-  res.json({ events: rows });
+  res.json({ events: rows.map(withoutLegacyMoney) });
 });
 router.use((error: any, _req: unknown, res: import("express").Response, next: import("express").NextFunction) => {
   if (error instanceof AdminError) { res.status(error.status).json({ error: error.message }); return; }

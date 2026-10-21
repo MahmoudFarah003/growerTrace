@@ -44,12 +44,12 @@ export default function Growers() {
           aside={<label className="relative"><span className="sr-only">بحث</span><Search className="absolute right-2.5 top-2.5 size-4 opacity-40" /><input type="search" className={inputCls + " h-9 w-48 pr-8"} placeholder="بحث بالاسم أو القرية" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-search-growers" /></label>}>
           {s.growers.length === 0 ? <Empty title="لا مزارعين بعد" body="ابدأ بتسجيل أول مزارع، ثم استلم توريده على الميزان." /> :
             list.length === 0 ? <p className="text-sm text-muted-foreground">لا نتائج مطابقة.</p> :
-            <Table head={["الاسم", "القرية", "الهاتف", "الهكتارات", "التوريدات", ...(finance ? ["الرصيد"] : []), ...(editor ? [""] : [])]}>
+            <Table head={["الاسم", "القرية", "الهاتف", "الهكتارات", "التوريدات", ...(finance ? ["الكشف الرسمي"] : []), ...(editor ? [""] : [])]}>
               {list.map((g) => (
                 <tr key={g.id} data-testid={`row-grower-${g.id}`}>
                   <td className="px-3 py-2.5 font-medium">{g.name}{isLegacy(g) && <Historical className="mr-2" />}</td><td className="px-3">{g.village}</td><td className="num px-3" dir="ltr">{g.phone || "—"}</td><td className="num px-3">{g.hectares != null ? g.hectares.toLocaleString("en-US") : "—"}</td>
                   <td className="num px-3">{s.deliveries.filter((d) => d.growerId === g.id).length}</td>
-                  {finance && <td className="num px-3 text-xs"><Link href={`/payments?grower=${g.id}`} className="text-primary hover:underline">{ledger(s, g.id).map((l) => money(l.balance, l.currency)).join(" · ") || "—"}</Link></td>}
+                  {finance && <td className="num px-3 text-xs"><Link href={`/payments/${g.id}`} className="text-primary hover:underline">الدفعات الرسمية</Link></td>}
                   {editor && <td className="px-3">{isLegacy(g) ? <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="سجل تاريخي للقراءة فقط"><Lock className="size-3" />مقفل</span> :
                     <button onClick={() => setEditing(g)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline" data-testid={`button-edit-grower-${g.id}`}><Pencil className="size-3" />تعديل</button>}</td>}
                 </tr>))}

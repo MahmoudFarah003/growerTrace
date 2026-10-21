@@ -9,6 +9,8 @@ export { PERMISSIONS, rolePreset, type Perm } from "./account-permissions";
 export const roleLabel: Record<string, string> = {
   admin: "مدير", receiver: "استلام", evaluator: "تقييم", accountant: "محاسبة", shipping: "شحن", pending: "بانتظار الصلاحية",
 };
+// Retain legacy components for reference, but never mount their money calculations.
+export const LEGACY_TARIFF_ENABLED = false;
 export const statusLabel: Record<string, string> = {
   received: "مُستلمة", evaluated: "مُقيّمة", approved: "معتمدة", preparing: "قيد التجهيز", shipped: "مشحونة", delivered: "مُسلّمة",
 };

@@ -9,6 +9,7 @@ import { traceCsv } from "../lib/trace-export";
 import { ledgerMetadata, lockBusinessTables, readRelationalState, persistRelationalState } from "../lib/trace-storage";
 import { audit, sameOrigin } from "../lib/auth";
 import { effectivePermissions } from "../lib/permissions";
+import { withoutLegacyMoney } from "../lib/official-money-policy";
 
 const router = Router();
 router.use("/growertrace", requireAuth);
@@ -72,8 +73,20 @@ async function withLedger<T>(req: Request, action: (s: Ledger, user: Staff) => T
     throw error;
   } finally { client.release(); }
 }
-function publicState(s: Ledger, user: Staff): TraceState {
+export function publicState(s: Ledger, user: Staff): TraceState {
   const { requests: _requests, ...state } = structuredClone(s);
+  // Official Payments has its own source-only endpoint. Legacy finance is not public.
+  state.prices = [];
+  state.payments = [];
+  state.audit = state.audit.map(event => {
+    const safe = withoutLegacyMoney(event);
+    if (safe.before == null) delete safe.before;
+    if (safe.after == null) delete safe.after;
+    return safe;
+  });
+  for (const d of state.deliveries) {
+    delete d.amount; delete d.currency; delete d.unitPrice; delete d.pricingId;
+  }
   const has = (p: string) => user.permissions!.includes(p);
   if (!has("admin")) { state.staff = []; state.audit = []; }
   if (!has("finance") && !has("admin")) state.payments = [];

@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { Scale } from "lucide-react";
-import { useTrace, can, money, dt, today, decimals, isDate, isCurrency } from "@/lib/trace";
+import { useTrace, can, money, dt, today, decimals, isDate, isCurrency, LEGACY_TARIFF_ENABLED } from "@/lib/trace";
 import { PageHead, Panel, Field, Empty, Table, Btn, inputCls } from "@/components/trace-ui";
 
 export const CURRENCIES = ["JOD", "ILS", "USD", "EUR"];
 
 export default function Pricing() {
+  return LEGACY_TARIFF_ENABLED ? <LegacyPricing /> : <Empty title="التعرفة معطّلة" body="المبالغ المعتمدة تؤخذ فقط من سجلات الدفعات الرسمية." href="/payments" cta="الدفعات الرسمية" />;
+}
+
+function LegacyPricing() {
   const { state: s, run, pending } = useTrace();
   const [f, setF] = useState({ crop: "", grade: "", unitPrice: "", currency: "", effectiveFrom: today() });
   const [err, setErr] = useState({} as Record<string, string>);

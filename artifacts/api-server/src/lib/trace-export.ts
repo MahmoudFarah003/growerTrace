@@ -1,5 +1,6 @@
 import type { Ledger } from "./trace-domain";
 import { balance, DomainError } from "./trace-domain";
+import { officialMoneyOnlyMessage } from "./official-money-policy";
 
 function cell(value: unknown) {
   let text = String(value ?? "");
@@ -8,6 +9,7 @@ function cell(value: unknown) {
   return `"${text.replaceAll('"', '""')}"`;
 }
 export function traceCsv(s: Ledger, kind: string, id: string) {
+  if (kind === "statement") throw new DomainError(officialMoneyOnlyMessage,410);
   const rows: unknown[][] = [];
   if (kind === "shipment") {
     const sh = s.shipments.find(x => x.id === id);

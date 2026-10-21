@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
 import type { TraceState, Staff, TraceCommand, Delivery } from "@workspace/api-zod";
 import { rolePermissions } from "./permissions";
+import { inactiveMoneyActions, officialMoneyOnlyMessage } from "./official-money-policy";
 
 export type Ledger = Omit<TraceState, "currentUser"> & { requests: string[] };
 export class DomainError extends Error {
@@ -87,6 +88,8 @@ function find<T extends {id: string}>(rows: T[], id: string): T {
 export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now = new Date().toISOString()) {
   const permissions: readonly string[] = user.permissions ?? rolePermissions[user.role] ?? [];
   if (!permissions.includes(allowed[command.action])) throw new DomainError("لا تملك صلاحية تنفيذ هذه العملية", 403);
+  // Deliberately before replay handling: old idempotency keys cannot revive this path.
+  if (inactiveMoneyActions.includes(command.action)) throw new DomainError(officialMoneyOnlyMessage,410);
   if (command.action === "setStaff") throw new DomainError("استخدم إدارة حسابات الموظفين لتعديل الصلاحيات", 403);
   if (s.requests.includes(command.requestId)) return s;
   if (command.version !== s.version) throw new DomainError("تغيرت البيانات. حدّث الصفحة وراجع المدخلات قبل إعادة الحفظ", 409);

@@ -33,7 +33,7 @@ test("granular corrections retain attribution and cannot invalidate assessed or 
   assert.throws(() => run("editGrower",{growerId:"old",name:"Renamed"}));
 });
 
-test("linked lifecycle, audit, immutable pricing, partial payments and allocations", () => {
+test("retained historical values stay immutable; new tariff approvals and payments are disabled; allocations still work", () => {
   const s = initialLedger();
   const admin: Staff = {id:"owner",name:"مدير اختبار",role:"admin"};
   const run = (action: TraceCommand["action"], payload: Record<string,unknown>) =>
@@ -45,15 +45,17 @@ test("linked lifecycle, audit, immutable pricing, partial payments and allocatio
   run("evaluate",{deliveryId,grade:"أ",acceptedWeight:90,reason:""});
   assert.throws(() => run("evaluate",{deliveryId,grade:"ب",acceptedWeight:85,reason:""}));
   run("evaluate",{deliveryId,grade:"أ",acceptedWeight:80,reason:"إعادة وزن"});
-  run("addPrice",{crop:"رمان",grade:"أ",unitPrice:2.5,currency:"JOD",effectiveFrom:"2026-10-01"});
-  run("approveDelivery",{deliveryId,priceId:s.prices[0]!.id});
+  assert.throws(() => run("addPrice",{crop:"رمان",grade:"أ",unitPrice:2.5,currency:"JOD",effectiveFrom:"2026-10-01"}),/معطّل/);
+  assert.throws(() => run("approveDelivery",{deliveryId,priceId:"archived-price"}),/معطّل/);
+  // Fixture represents already-stored legacy data, not a permitted new approval.
+  Object.assign(s.deliveries[0]!,{status:"approved",amount:200,currency:"JOD",unitPrice:2.5});
   assert.equal(s.deliveries[0]!.amount,200);
   assert.equal(s.deliveries[0]!.evaluations.length,2);
   assert.throws(() => run("evaluate",{deliveryId,grade:"ب",acceptedWeight:50,reason:"تعديل"}));
-  run("addPrice",{crop:"رمان",grade:"أ",unitPrice:3,currency:"JOD",effectiveFrom:"2026-10-01"});
+  assert.throws(() => run("addPrice",{crop:"رمان",grade:"أ",unitPrice:3,currency:"JOD",effectiveFrom:"2026-10-01"}),/معطّل/);
   assert.equal(s.deliveries[0]!.amount,200);
-  run("addPayment",{growerId,season:"2026",amount:50,currency:"JOD",date:"2026-10-21",method:"cash",reference:"R1"});
-  assert.deepEqual(balance(s,growerId,"JOD"),{total:200,paid:50,remaining:150});
+  assert.throws(() => run("addPayment",{growerId,season:"2026",amount:50,currency:"JOD",date:"2026-10-21",method:"cash",reference:"R1"}),/معطّل/);
+  assert.equal(s.payments.length,0);
   assert.throws(() => run("addPayment",{growerId,season:"2026",amount:151,currency:"JOD",date:"2026-10-21",method:"cash",reference:"R2"}));
   assert.throws(() => run("addPayment",{growerId,season:"2026",amount:1,currency:"USD",date:"2026-10-21",method:"cash",reference:"R2"}));
   run("addBuyer",{name:"buyer",country:"PS",contractStatus:"active",requiresCertification:false,contactEmail:"",notes:""});
@@ -65,7 +67,7 @@ test("linked lifecycle, audit, immutable pricing, partial payments and allocatio
   assert.ok(csv.includes("'=TEST"));
   assert.ok(csv.includes("60"));
   assert.ok(!csv.includes("JOD"));
-  assert.ok(traceCsv(s,"statement",growerId).includes("150"));
+  assert.throws(() => traceCsv(s,"statement",growerId),/معطّل/);
   const cmd: TraceCommand = {action:"addGrower",payload:{name:"Other"},version:s.version,requestId:randomUUID()};
   applyCommand(s,admin,cmd);
   applyCommand(s,admin,cmd);
