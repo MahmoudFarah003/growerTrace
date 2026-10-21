@@ -4,6 +4,10 @@ description: User-confirmed meaning of source payment values and incomplete deli
 ---
 The payments table is authoritative: calculated_share_kg is the official share and amount_ils is the total owed for the season, already in ILS. Never recompute amounts or invent grade coefficients, prices, exchange rates, or partial-payment balances.
 
+The user explicitly said they did not request a Prices/Tariff screen. Keep it out of navigation, and do not introduce tariff-based calculations into official Payments. Preserve all existing records when retiring that UI.
+
+**Why:** Pricing controls imply an authority to recalculate entitlements that the user has not granted.
+
 **Why:** The user explicitly clarified that these inputs and a paid-amount column do not exist. Delivery rows explain the source records, not a recoverable pricing formula.
 
 **How to apply:** Show gross delivered weight, official share and their neutral difference; where share is lower, state that the reason is not recorded. amount_ils / calculated_share_kg is informational only; guard zero or missing share. Dispute flag overrides status; otherwise paid_date present means paid, absent means unpaid.

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, Hourglass, RefreshCw, ShieldOff, KeyRound } from "lucide-react";
+import { LayoutGrid, Users, Truck, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, Hourglass, RefreshCw, ShieldOff, KeyRound } from "lucide-react";
 import { useGetTraceState, getGetTraceStateQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { Splash, Mark } from "@/components/auth-visuals";
@@ -20,7 +20,6 @@ const mainNav: { href: string; label: string; icon: typeof LayoutGrid }[] = [
 
 const toolNav: { href: string; label: string; icon: typeof LayoutGrid; perm?: Perm[] }[] = [
   { href: "/growers", label: "المزارعون", icon: Users },
-  { perm: ["approval", "finance"], href: "/pricing", label: "الأسعار المعتمدة", icon: Scale },
   { perm: ["shipping"], href: "/buyers", label: "المشترون", icon: Building2 },
   { perm: ["admin"], href: "/staff", label: "الحساب والموظفون", icon: ShieldCheck },
   { perm: ["admin"], href: "/audit", label: "سجل التدقيق", icon: ScrollText },
