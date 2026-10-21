@@ -4,6 +4,12 @@ description: User-defined purpose of the cooperative's internal operational syst
 ---
 The user proposes the working name GrowerTrace for an internal web application managing grower deliveries, evaluation, payments, and export shipment tracking.
 
+The user requires a traceability file for every export shipment. When creating a shipment, an employee links the deliveries included in it. The system derives associated growers, delivery dates, weights, and grades, and provides a downloadable file for the buyer. The download format remains unspecified.
+
+**Why:** Shipment provenance must be grounded in original delivery records rather than re-entered or disconnected buyer documentation.
+
+**How to apply:** Preserve shipment-to-delivery relationships and generate buyer-facing traceability exports from those linked records. Do not treat the export as official certification.
+
 The user requires entitlement calculation to aggregate approved deliveries only and apply pricing rules approved by the cooperative. Show the total owed, paid amount, remaining balance, and payment status, and support a detailed statement explaining how the amount was calculated. Specific pricing formulas, deductions, approval procedures, and statement formats have not yet been specified.
 
 **Why:** Financial tracking is part of the crop lifecycle, not merely sales totals.
