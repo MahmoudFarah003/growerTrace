@@ -28,11 +28,7 @@ The user requires a traceability file for every export shipment. When creating a
 
 **How to apply:** Preserve shipment-to-delivery relationships and generate buyer-facing traceability exports from those linked records. Do not treat the export as official certification.
 
-The user requires entitlement calculation to aggregate approved deliveries only and apply pricing rules approved by the cooperative. Show the total owed, paid amount, remaining balance, and payment status, and support a detailed statement explaining how the amount was calculated. Specific pricing formulas, deductions, approval procedures, and statement formats have not yet been specified.
-
-**Why:** Financial tracking is part of the crop lifecycle, not merely sales totals.
-
-**How to apply:** Exclude unapproved deliveries from entitlement calculations, use cooperative-approved pricing rules, and make calculations traceable in statements. Distinguish these confirmed requirements from still-unspecified calculation policies.
+The user's later clarification supersedes the initial planned pricing calculations for the Payments screen: display the stored official seasonal share and total owed without recomputing them. See official-payments.md for authoritative semantics and permitted missing-grade completion.
 
 The user explicitly states: "مش مجرد dashboard تعرض أرقام؛ هو نظام يربط دورة المحصول من لحظة التسليم إلى لحظة دفع المستحقات وإثبات مصدر الشحنة."
 

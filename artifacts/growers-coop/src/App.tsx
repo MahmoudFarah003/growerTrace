@@ -10,7 +10,7 @@ import Overview from '@/pages/trace-overview';
 import Growers from '@/pages/trace-growers';
 import { Deliveries, DeliveryDetail, DeliveryReceipt } from '@/pages/trace-deliveries';
 import Pricing from '@/pages/trace-pricing';
-import Payments from '@/pages/trace-payments';
+import Payments, { PaymentDetail } from '@/pages/trace-payments';
 import { Shipments, ShipmentDetail } from '@/pages/trace-shipments';
 import Buyers from '@/pages/trace-buyers';
 import { Staff, Audit } from '@/pages/trace-admin';
@@ -47,6 +47,7 @@ function Router() {
           <Route path="/deliveries/:id" component={DeliveryDetail} />
           <Route path="/pricing" component={g(['approval', 'finance'], Pricing)} />
           <Route path="/payments" component={g(['finance'], Payments)} />
+          <Route path="/payments/:id" component={g(['finance'], PaymentDetail)} />
           <Route path="/shipments" component={g(['shipping'], Shipments)} />
           <Route path="/shipments/:id" component={g(['shipping'], ShipmentDetail)} />
           <Route path="/buyers" component={g(['shipping'], Buyers)} />

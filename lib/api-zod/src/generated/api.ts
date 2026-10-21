@@ -8,6 +8,80 @@
 import * as zod from 'zod';
 
 
+export const GetOfficialPaymentsReportQueryParams = zod.object({
+  "season": zod.coerce.string().optional()
+})
+
+export const GetOfficialPaymentsReportResponse = zod.object({
+  "season": zod.string(),
+  "seasons": zod.array(zod.string()),
+  "dateFrom": zod.string().nullable(),
+  "dateTo": zod.string().nullable(),
+  "unshippedCount": zod.number().int(),
+  "grades": zod.array(zod.string()),
+  "graders": zod.array(zod.string()),
+  "growers": zod.array(zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "village": zod.string().nullable(),
+  "grossWeightKg": zod.number().nullable(),
+  "shareKg": zod.number().nullable(),
+  "amountIls": zod.number().nullable(),
+  "differenceKg": zod.number().nullable(),
+  "impliedRate": zod.number().nullable(),
+  "status": zod.enum(['paid', 'unpaid', 'disputed', 'unrecorded']),
+  "paidDate": zod.string().nullable(),
+  "disputeFlag": zod.boolean(),
+  "disputeNotes": zod.string().nullable(),
+  "incomplete": zod.boolean(),
+  "paymentReview": zod.boolean(),
+  "gradeBreakdown": zod.array(zod.object({
+  "grade": zod.string().nullable(),
+  "weightKg": zod.number().nullable(),
+  "count": zod.number().int()
+})),
+  "deliveries": zod.array(zod.object({
+  "id": zod.number().int(),
+  "date": zod.string().nullable(),
+  "weightKg": zod.number().nullable(),
+  "grade": zod.string().nullable(),
+  "graderName": zod.string().nullable(),
+  "notes": zod.string().nullable(),
+  "legible": zod.boolean().nullable(),
+  "unshipped": zod.boolean(),
+  "gradeCompletedAt": zod.string().nullable(),
+  "gradeRecordedBy": zod.string().nullable()
+}))
+})),
+  "shipments": zod.array(zod.object({
+  "id": zod.number().int(),
+  "destination": zod.string().nullable(),
+  "reportedWeightKg": zod.number().nullable(),
+  "linkedWeightKg": zod.number().nullable()
+}))
+})
+
+
+export const CompleteMissingDeliveryGradeParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const completeMissingDeliveryGradeBodyGradeMax = 200;
+
+export const completeMissingDeliveryGradeBodyGraderNameMax = 200;
+
+
+
+export const CompleteMissingDeliveryGradeBody = zod.object({
+  "grade": zod.string().min(1).max(completeMissingDeliveryGradeBodyGradeMax),
+  "graderName": zod.string().min(1).max(completeMissingDeliveryGradeBodyGraderNameMax)
+})
+
+export const CompleteMissingDeliveryGradeResponse = zod.object({
+  "message": zod.string()
+})
+
+
 /**
  * @summary Read actual record counts for the authenticated cooperative
  */

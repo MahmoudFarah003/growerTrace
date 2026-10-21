@@ -27,15 +27,19 @@ import type {
   ActivationLinkResponse,
   AuthUserEnvelope,
   AuthenticatedUserEnvelope,
+  CompleteMissingDeliveryGrade200,
   CooperativeEnvelope,
   CreateEmployeeRequest,
   EmployeeCreatedEnvelope,
   EmployeesEnvelope,
   ErrorEnvelope,
+  GetOfficialPaymentsReportParams,
   GetTraceSummary200,
   HealthStatus,
   ManagerSetupInput,
   ManagerSetupStatus,
+  MissingGradeInput,
+  OfficialPaymentsReport,
   PasswordLoginRequest,
   TraceCommand,
   TraceState,
@@ -69,6 +73,167 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetOfficialPaymentsReportUrl = (params?: GetOfficialPaymentsReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/growertrace/payments-report?${stringifiedParams}` : `/api/growertrace/payments-report`
+}
+
+export const getOfficialPaymentsReport = async (params?: GetOfficialPaymentsReportParams, options?: Parameters<typeof customFetch>[1]): Promise<OfficialPaymentsReport> => {
+
+  return customFetch<OfficialPaymentsReport>(getGetOfficialPaymentsReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOfficialPaymentsReportQueryKey = (params?: GetOfficialPaymentsReportParams,) => {
+    return [
+    `/api/growertrace/payments-report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOfficialPaymentsReportQueryOptions = <TData = Awaited<ReturnType<typeof getOfficialPaymentsReport>>, TError = ErrorType<void>>(params?: GetOfficialPaymentsReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOfficialPaymentsReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOfficialPaymentsReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOfficialPaymentsReport>>> = ({ signal }) => getOfficialPaymentsReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOfficialPaymentsReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOfficialPaymentsReportQueryResult = NonNullable<Awaited<ReturnType<typeof getOfficialPaymentsReport>>>
+export type GetOfficialPaymentsReportQueryError = ErrorType<void>
+
+
+
+export function useGetOfficialPaymentsReport<TData = Awaited<ReturnType<typeof getOfficialPaymentsReport>>, TError = ErrorType<void>>(
+ params?: GetOfficialPaymentsReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOfficialPaymentsReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOfficialPaymentsReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCompleteMissingDeliveryGradeUrl = (id: number,) => {
+
+
+
+
+  return `/api/growertrace/deliveries/${id}/complete-grade`
+}
+
+export const completeMissingDeliveryGrade = async (id: number,
+    missingGradeInput: MissingGradeInput, options?: Parameters<typeof customFetch>[1]): Promise<CompleteMissingDeliveryGrade200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CompleteMissingDeliveryGrade200>(getCompleteMissingDeliveryGradeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(missingGradeInput)
+  }
+);}
+
+
+
+
+
+export const getCompleteMissingDeliveryGradeMutationKey = () => ['completeMissingDeliveryGrade'] as const;
+
+export const getCompleteMissingDeliveryGradeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeMissingDeliveryGrade>>, TError,CompleteMissingDeliveryGradeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeMissingDeliveryGrade>>, TError,CompleteMissingDeliveryGradeMutationVariables, TContext> => {
+
+const mutationKey = getCompleteMissingDeliveryGradeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeMissingDeliveryGrade>>, CompleteMissingDeliveryGradeMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  completeMissingDeliveryGrade(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteMissingDeliveryGradeMutationResult = NonNullable<Awaited<ReturnType<typeof completeMissingDeliveryGrade>>>
+    export type CompleteMissingDeliveryGradeMutationBody = BodyType<MissingGradeInput>
+    export type CompleteMissingDeliveryGradeMutationError = ErrorType<void>
+    export type CompleteMissingDeliveryGradeMutationVariables = {id: number;data: BodyType<MissingGradeInput>}
+
+    export const useCompleteMissingDeliveryGrade = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeMissingDeliveryGrade>>, TError,CompleteMissingDeliveryGradeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeMissingDeliveryGrade>>,
+        TError,
+        CompleteMissingDeliveryGradeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteMissingDeliveryGradeMutationOptions(options));
+    }
 
 export const getGetTraceSummaryUrl = () => {
 

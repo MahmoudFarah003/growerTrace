@@ -1,116 +1,269 @@
-import { useState, type FormEvent } from "react";
-import { Link, useSearch } from "wouter";
-import { Download, Wallet, AlertTriangle } from "lucide-react";
-import { useTrace, can, ledger, money, kg, accepted, today, decimals, isDate, isLegacy } from "@/lib/trace";
-import { PageHead, Panel, Field, Empty, Table, Btn, Historical, Unknown, inputCls } from "@/components/trace-ui";
+import { useMemo, useState } from "react";
+import { Link, useParams, useSearch, useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import { Download, Printer, AlertTriangle, ArrowRight, FileWarning, Ship, Info } from "lucide-react";
+import {
+  useGetOfficialPaymentsReport, getGetOfficialPaymentsReportQueryKey, useCompleteMissingDeliveryGrade,
+  getGetTraceStateQueryKey, getGetTraceSummaryQueryKey,
+  type OfficialPaymentsReport, type OfficialReportGrower, type OfficialReportDelivery,
+} from "@workspace/api-client-react";
+import { useAuth } from "@/lib/auth";
+import { can, dt } from "@/lib/trace";
+import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls } from "@/components/trace-ui";
+
+const fmt = (n: number | null | undefined, d = 3) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
+const kgv = (n: number | null | undefined) => n == null ? "غير مسجل" : `${fmt(n)} كغ`;
+const ils = (n: number | null | undefined) => n == null ? "غير مسجل" : `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ILS`;
+const rate = (n: number | null | undefined) => n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })} ILS/كغ`;
+
+export const statusAr: Record<OfficialReportGrower["status"], string> = { paid: "مسددة", unpaid: "غير مسددة", disputed: "متنازع عليها", unrecorded: "لا دفعة مسجلة" };
+const statusCls: Record<OfficialReportGrower["status"], string> = {
+  paid: "bg-primary/10 text-primary", unpaid: "bg-[hsl(36_60%_92%)] text-[hsl(30_60%_28%)]",
+  disputed: "bg-destructive/10 text-destructive", unrecorded: "bg-muted text-muted-foreground",
+};
+
+function StatusPill({ s }: { s: OfficialReportGrower["status"] }) {
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${statusCls[s]}`}>{statusAr[s]}</span>;
+}
+
+export function diffText(g: OfficialReportGrower) {
+  const { grossWeightKg: gw, shareKg: sh, differenceKg: d } = g;
+  if (gw == null || sh == null) return "لا يمكن تحديد الفرق: أحد الوزنين غير مسجل.";
+  if (sh < gw) return "الحصة المحسوبة أقل من الوزن الإجمالي؛ سبب الفرق غير مسجل.";
+  if (sh > gw) return "الحصة المحسوبة أكبر من الوزن الإجمالي؛ سبب الفرق غير مسجل.";
+  return d === 0 || d == null ? "الحصة المحسوبة مساوية للوزن الإجمالي؛ لا فرق." : "الحصة المحسوبة مساوية للوزن الإجمالي.";
+}
+
+const breakdownText = (g: OfficialReportGrower) =>
+  g.gradeBreakdown.map((b) => `${b.grade ?? "بلا درجة"}: ${b.weightKg == null ? "غير مسجل" : fmt(b.weightKg) + " كغ"} (${b.count})`).join(" | ");
+
+function Breakdown({ g }: { g: OfficialReportGrower }) {
+  return <div className="flex flex-wrap gap-1">{g.gradeBreakdown.map((b, i) => (
+    <span key={i} className={`num rounded px-1.5 py-0.5 text-[11px] ${b.grade == null ? "bg-[hsl(48_90%_88%)] text-[hsl(35_70%_25%)]" : "bg-muted"}`}>
+      {b.grade ?? "بلا درجة"} · {b.weightKg == null ? "—" : fmt(b.weightKg)} ({b.count})</span>))}</div>;
+}
+
+function RangeLine({ r }: { r: OfficialPaymentsReport }) {
+  return <span className="num">{r.dateFrom ?? "غير معروف"} — {r.dateTo ?? "غير معروف"}</span>;
+}
+
+function useReport(season: string) {
+  const params = season ? { season } : undefined;
+  return useGetOfficialPaymentsReport(params, { query: { queryKey: getGetOfficialPaymentsReportQueryKey(params), refetchInterval: 30000 } });
+}
+
+function ReportError({ onRetry, error }: { onRetry: () => void; error: unknown }) {
+  const message = (error as {data?: {error?: string}} | null)?.data?.error;
+  return <Panel><div className="flex flex-col items-center gap-3 py-8 text-center" data-testid="status-report-error">
+    <FileWarning className="size-8 text-destructive" /><div className="font-display text-lg">تعذّر تحميل التقرير الرسمي</div>
+    {message && <p className="text-sm text-muted-foreground">{message}</p>}
+    <Btn variant="ghost" onClick={onRetry}>إعادة المحاولة</Btn></div></Panel>;
+}
+
+const csvCell = (v: unknown) => {
+  let s = v == null ? "" : String(v);
+  if (/^\s*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s)) s = "'" + s;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
+function exportCsv(r: OfficialPaymentsReport, rows: OfficialReportGrower[]) {
+  const lines: unknown[][] = [
+    ["الموسم", r.season], ["نطاق التسليمات", `${r.dateFrom ?? ""} - ${r.dateTo ?? ""}`], [],
+    ["المزارع", "القرية", "الوزن الإجمالي (كغ)", "توزيع الدرجات", "الحصة (كغ)", "الفرق (كغ)", "المبلغ الرسمي (ILS)", "السعر الضمني (معلومة فقط)", "الحالة", "تاريخ الدفع", "ملاحظات النزاع", "سجلات غير مكتملة", "تحتاج مراجعة الدفع"],
+    ...rows.map((g) => [g.name, g.village ?? "", g.grossWeightKg ?? "", breakdownText(g), g.shareKg ?? "", g.differenceKg ?? "", g.amountIls ?? "", g.impliedRate ?? "", statusAr[g.status], g.paidDate ?? "", g.disputeNotes ?? "", g.incomplete ? "نعم" : "لا", g.paymentReview ? "نعم" : "لا"]),
+  ];
+  const csv = "\uFEFF" + lines.map((l) => l.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = `payments-${r.season}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function Payments() {
-  const { state: s, run, pending } = useTrace();
-  const search = new URLSearchParams(useSearch());
-  const [growerId, setGrowerId] = useState(search.get("grower") ?? "");
-  const [f, setF] = useState({ amount: "", currency: "", date: today(), method: "", reference: "", season: "" });
-  const [err, setErr] = useState({} as Record<string, string>);
-  const [season, setSeason] = useState("all");
-  const [dispute, setDispute] = useState("all");
-  const g = s.growers.find((x) => x.id === growerId);
-  const led = g ? ledger(s, g.id) : [];
-  const owed = led.filter((l) => l.balance > 0);
-  const allowed = can(s.currentUser, "finance");
-  const current = s.payments.filter((p) => !isLegacy(p) && p.growerId === growerId);
-  const legacyAll = s.payments.filter(isLegacy);
-  const seasons = Array.from(new Set(s.payments.map((p) => p.season).filter((x): x is string => !!x))).sort();
-  const hist = legacyAll.filter((p) => (!g || p.growerId === g.id) && (season === "all" || (season === "none" ? !p.season : p.season === season))
-    && (dispute === "all" || (dispute === "yes" ? p.disputeFlag === true : dispute === "no" ? p.disputeFlag === false : p.disputeFlag == null)));
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const er: Record<string, string> = {}; const a = Number(f.amount);
-    const bal = led.find((l) => l.currency === f.currency)?.balance ?? 0;
-    if (!f.currency) er.currency = "اختر العملة";
-    if (!(a > 0) || !decimals(f.amount, 2)) er.amount = "مبلغ موجب بخانتين عشريتين كحد أقصى";
-    else if (a > bal + 1e-9) er.amount = `يتجاوز الرصيد المستحق (${money(bal, f.currency)})`;
-    if (!isDate(f.date)) er.date = "تاريخ بصيغة YYYY-MM-DD";
-    if (!f.method.trim()) er.method = "طريقة الدفع مطلوبة";
-    if (!f.reference.trim()) er.reference = "المرجع مطلوب";
-    if (!f.season.trim()) er.season = "الموسم مطلوب";
-    setErr(er); if (Object.keys(er).length) return;
-    if (await run("addPayment", { growerId, amount: a, currency: f.currency, date: f.date, method: f.method.trim(), reference: f.reference.trim(), season: f.season.trim() })) setF({ ...f, amount: "", reference: "" });
-  }
-  const gName = (id: string) => s.growers.find((x) => x.id === id)?.name ?? "—";
+  const { user } = useAuth();
+  const sp = new URLSearchParams(useSearch());
+  const [, nav] = useLocation();
+  const [season, setSeason] = useState("");
+  const [onlyDisputed, setOnlyDisputed] = useState(false);
+  const q = useReport(season);
+  const r = q.data;
+  const rows = useMemo(() => (r?.growers ?? []).filter((g) => !onlyDisputed || g.status === "disputed" || g.disputeFlag), [r, onlyDisputed]);
+  const growerParam = sp.get("grower");
+  const linked = growerParam && r ? r.growers.find((g) => String(g.id) === growerParam) : undefined;
 
   return (
     <div>
-      <PageHead kicker="المحاسبة" title="المستحقات والدفعات" sub="الأرصدة محسوبة من التوريدات المعتمدة في سير العمل الحالي فقط، لكل عملة منفصلة. سجلات المواسم السابقة معروضة كما هي ولا تدخل في الأرصدة." />
-      <Panel className="mb-6">
-        <Field id="pay-grower" label="المزارع">
-          <select id="pay-grower" className={inputCls + " md:max-w-md"} value={growerId} onChange={(e) => setGrowerId(e.target.value)} data-testid="select-payment-grower">
-            <option value="">— اختر مزارعاً —</option>{s.growers.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.village} — {ledger(s, x.id).map((l) => money(l.balance, l.currency)).join(" · ") || "لا مستحقات حالية"}</option>)}
-          </select></Field>
-      </Panel>
-      {!g ? <Empty title="اختر مزارعاً" body="يظهر هنا كشف الحساب الحالي: التوريدات المعتمدة، الدفعات، والرصيد لكل عملة." /> : (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
-            <Panel title={`كشف ${g.name} — سير العمل الحالي`} aside={can(s.currentUser, "export") && <a href={`/api/growertrace/exports/statement/${g.id}`} download className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 px-3 py-1.5 text-xs font-medium text-primary hover:bg-accent" data-testid="link-download-statement"><Download className="size-3.5" />تنزيل CSV</a>}>
-              {led.length === 0 ? <p className="text-sm text-muted-foreground">لا مستحقات حالية — تنشأ عند اعتماد توريدات جديدة لهذا المزارع.</p> :
-                <div className="grid gap-3 sm:grid-cols-2">{led.map((l) => (
-                  <div key={l.currency} className="num rounded-lg bg-muted/60 p-4" data-testid={`ledger-${l.currency}`}>
-                    <div className="font-display text-lg">{l.currency}</div>
-                    <div className="mt-2 grid grid-cols-3 gap-2 text-xs"><span>مستحق<br /><b className="text-sm">{money(l.due, "")}</b></span><span>مدفوع<br /><b className="text-sm">{money(l.paid, "")}</b></span><span>الرصيد<br /><b className="text-sm text-primary">{money(l.balance, "")}</b></span></div>
-                  </div>))}</div>}
-            </Panel>
-            <Panel title="التوريدات المعتمدة (الحالية)">
-              {s.deliveries.filter((d) => !isLegacy(d) && d.growerId === g.id && d.status === "approved").length === 0 ? <p className="text-sm text-muted-foreground">لا شيء معتمد.</p> :
-                <Table head={["الرقم", "التاريخ", "المحصول", "المقبول", "سعر الكغ", "المبلغ"]}>
-                  {s.deliveries.filter((d) => !isLegacy(d) && d.growerId === g.id && d.status === "approved").map((d) => (
-                    <tr key={d.id}><td className="num px-3 py-2"><Link href={`/deliveries/${d.id}`} className="text-primary hover:underline">{d.number}</Link></td><td className="num px-3">{d.date}</td><td className="px-3">{d.crop}</td>
-                      <td className="num px-3">{kg(accepted(d))}</td><td className="num px-3">{d.unitPrice != null ? money(d.unitPrice, d.currency ?? "") : "—"}</td><td className="num px-3 font-medium">{d.amount != null ? money(d.amount, d.currency ?? "") : "—"}</td></tr>))}
-                </Table>}
-            </Panel>
-            <Panel title="الدفعات (الحالية)">
-              {current.length === 0 ? <p className="text-sm text-muted-foreground">لا دفعات بعد.</p> :
-                <Table head={["التاريخ", "الموسم", "المبلغ", "الطريقة", "المرجع", "سجّلها"]}>
-                  {current.map((p) => (
-                    <tr key={p.id} data-testid={`row-payment-${p.id}`}><td className="num px-3 py-2">{p.date}</td><td className="px-3">{p.season || "—"}</td><td className="num px-3 font-medium">{money(p.amount, p.currency)}</td><td className="px-3">{p.method}</td><td className="px-3">{p.reference || "—"}</td><td className="px-3 text-xs text-muted-foreground">{p.actor}</td></tr>))}
-                </Table>}
-            </Panel>
-          </div>
-          {allowed && (
-            <Panel title="تسجيل دفعة">
-              {owed.length === 0 ? <p className="text-sm text-muted-foreground">لا رصيد مستحق حالي لهذا المزارع.</p> :
-              <form onSubmit={submit} className="space-y-3" noValidate>
-                <Field id="pm-cur" label="العملة" error={err.currency}><select id="pm-cur" className={inputCls} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} data-testid="select-payment-currency"><option value="">—</option>{owed.map((l) => <option key={l.currency} value={l.currency}>{l.currency} (رصيد {money(l.balance, "")})</option>)}</select></Field>
-                <Field id="pm-amt" label="المبلغ" error={err.amount}><input id="pm-amt" dir="ltr" inputMode="decimal" className={inputCls} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} data-testid="input-payment-amount" /></Field>
-                <Field id="pm-season" label="الموسم" error={err.season} hint="مثال: 2025"><input id="pm-season" list="seasons" className={inputCls} value={f.season} onChange={(e) => setF({ ...f, season: e.target.value })} data-testid="input-payment-season" /><datalist id="seasons">{seasons.map((x) => <option key={x} value={x} />)}</datalist></Field>
-                <Field id="pm-date" label="التاريخ" error={err.date}><input id="pm-date" type="date" className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="input-payment-date" /></Field>
-                <Field id="pm-method" label="الطريقة" error={err.method}><input id="pm-method" list="methods" className={inputCls} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} data-testid="input-payment-method" /><datalist id="methods"><option value="نقداً" /><option value="تحويل بنكي" /><option value="شيك" /></datalist></Field>
-                <Field id="pm-ref" label="المرجع" error={err.reference}><input id="pm-ref" className={inputCls} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} data-testid="input-payment-reference" /></Field>
-                <Btn type="submit" disabled={pending} className="w-full" data-testid="button-add-payment"><Wallet className="size-4" />تسجيل الدفعة</Btn>
-              </form>}
-            </Panel>
-          )}
+      <PageHead kicker="المحاسبة" title="تقرير الدفعات الرسمي"
+        sub="الحصص والمبالغ معروضة كما سجّلتها التعاونية رسمياً. لا تُعاد حسابها ولا تُحوَّل، ولا تُسجَّل دفعات جزئية من هنا." />
+      {q.isLoading ? <Skeleton /> : q.isError || !r ? <ReportError error={q.error} onRetry={() => q.refetch()} /> : (
+        <div className="space-y-6">
+          {growerParam && (
+            <div className="rise flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-accent/50 p-3 text-sm">
+              {linked ? <><span>رابط مباشر إلى كشف <b>{linked.name}</b></span><Link href={`/payments/${linked.id}`} className="font-medium text-primary hover:underline">فتح الكشف</Link></>
+                : <span className="text-muted-foreground">المزارع المطلوب غير موجود في تقرير موسم {r.season}.</span>}
+            </div>)}
+          <Panel>
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="text-xs text-muted-foreground">الموسم
+                <select className={inputCls + " mt-1 w-40"} value={season || r.season} onChange={(e) => setSeason(e.target.value)} data-testid="select-season">
+                  {(r.seasons.length ? r.seasons : [r.season]).map((x) => <option key={x} value={x}>{x}</option>)}
+                </select></label>
+              <div className="text-sm"><div className="text-xs text-muted-foreground">نطاق تواريخ التسليمات</div><RangeLine r={r} /></div>
+              <div className="text-sm"><div className="text-xs text-muted-foreground">تسليمات غير مشحونة بعد</div><span className="num font-medium">{r.unshippedCount}</span></div>
+              <div className="ms-auto flex flex-wrap items-center gap-3">
+                <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[hsl(var(--primary))]" checked={onlyDisputed} onChange={(e) => setOnlyDisputed(e.target.checked)} data-testid="toggle-disputed" />عرض المتنازع عليها فقط</label>
+                {can(user, "export") && <Btn variant="ghost" onClick={() => exportCsv(r, rows)} data-testid="button-export"><Download className="size-4" />تصدير Excel/CSV</Btn>}
+              </div>
+            </div>
+          </Panel>
+
+          <Panel title={`المزارعون — موسم ${r.season} (${rows.length})`}>
+            <p className="mb-3 flex items-start gap-2 text-xs text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />السعر الضمني = المبلغ ÷ الحصة، للعلم فقط وليس قاعدة تسعير.</p>
+            {rows.length === 0 ? <Empty title={onlyDisputed ? "لا نزاعات" : "لا مزارعين في هذا الموسم"} body={onlyDisputed ? "لا يوجد مزارع بحالة متنازع عليها ضمن هذا الموسم." : "لا توجد سجلات رسمية لهذا الموسم."} /> :
+              <Table head={["المزارع", "الوزن الإجمالي", "توزيع الدرجات", "الحصة", "الفرق", "المبلغ الرسمي", "السعر الضمني", "الحالة"]}>
+                {rows.map((g) => {
+                  const disputed = g.status === "disputed";
+                  return (
+                    <tr key={g.id} onClick={() => nav(`/payments/${g.id}`)} className={`cursor-pointer align-top transition hover:bg-accent/40 ${disputed ? "bg-destructive/[0.06]" : ""}`} data-testid={`row-grower-${g.id}`}>
+                      <td className="px-3 py-2.5"><Link href={`/payments/${g.id}`} className="font-medium text-primary hover:underline" onClick={(e) => e.stopPropagation()}>{g.name}</Link>
+                        <div className="text-xs text-muted-foreground">{g.village ?? ""}</div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {g.incomplete && <span className="rounded bg-[hsl(48_90%_88%)] px-1.5 py-0.5 text-[11px] text-[hsl(35_70%_25%)]">سجلات غير مكتملة</span>}
+                          {g.paymentReview && <span className="rounded bg-[hsl(36_60%_92%)] px-1.5 py-0.5 text-[11px] text-[hsl(30_60%_28%)]">الدفعة قد تحتاج مراجعة</span>}
+                        </div></td>
+                      <td className="num px-3 py-2.5">{kgv(g.grossWeightKg)}</td>
+                      <td className="px-3 py-2.5"><Breakdown g={g} /></td>
+                      <td className="num px-3 py-2.5">{kgv(g.shareKg)}</td>
+                      <td className="num px-3 py-2.5">{g.differenceKg == null ? "—" : `${fmt(g.differenceKg)} كغ`}<div className="mt-1 min-w-32 text-xs text-muted-foreground">{diffText(g)}</div></td>
+                      <td className="num px-3 py-2.5 font-semibold">{ils(g.amountIls)}</td>
+                      <td className="num px-3 py-2.5 text-xs text-muted-foreground">{rate(g.impliedRate)}</td>
+                      <td className="px-3 py-2.5"><StatusPill s={g.status} />{disputed && g.disputeNotes && <div className="mt-1 max-w-[16rem] text-xs text-destructive">{g.disputeNotes}</div>}</td>
+                    </tr>);
+                })}
+              </Table>}
+          </Panel>
+
+          <Shipments r={r} />
         </div>
       )}
+    </div>
+  );
+}
 
-      <Panel title={`سجلات المواسم السابقة${g ? ` — ${g.name}` : " — كل المزارعين"} (${hist.length})`} className="mt-6"
-        aside={<div className="flex gap-2">
-          <select aria-label="الموسم" className={inputCls + " h-9 w-32"} value={season} onChange={(e) => setSeason(e.target.value)} data-testid="select-filter-season"><option value="all">كل المواسم</option><option value="none">موسم غير معروف</option>{seasons.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-          <select aria-label="النزاع" className={inputCls + " h-9 w-32"} value={dispute} onChange={(e) => setDispute(e.target.value)} data-testid="select-filter-dispute"><option value="all">كل الحالات</option><option value="yes">متنازع عليه</option><option value="no">بلا نزاع</option><option value="unknown">نزاع غير معروف</option></select>
-        </div>}>
-        <p className="mb-3 flex items-start gap-2 rounded-lg bg-[hsl(36_60%_94%)] p-3 text-xs text-[hsl(30_60%_28%)]"><AlertTriangle className="mt-0.5 size-4 shrink-0" />معروضة كما سُجّلت في الجداول القديمة. غير مُسوّاة مع المستحقات الحالية ولا تدخل في أي رصيد أو مجموع. السجل غير المؤكد دفعه لا يُعتبر مدفوعاً.</p>
-        {legacyAll.length === 0 ? <p className="text-sm text-muted-foreground">لا سجلات تاريخية.</p> : hist.length === 0 ? <p className="text-sm text-muted-foreground">لا سجلات مطابقة للتصفية.</p> :
-          <Table head={["المزارع", "الموسم", "المبلغ المسجّل", "تاريخ الدفع", "حالة الدفع", "النزاع", "الطريقة / المرجع"]}>
-            {hist.map((p) => (
-              <tr key={p.id} data-testid={`row-legacy-payment-${p.id}`}>
-                <td className="px-3 py-2.5"><div className="font-medium">{gName(p.growerId)}</div><Historical className="mt-1" /></td>
-                <td className="px-3">{p.season || <Unknown />}</td>
-                <td className="num px-3 font-medium">{p.recordedAmount != null ? money(p.recordedAmount, p.currency || "") : <Unknown />}</td>
-                <td className="num px-3">{p.date || <Unknown />}</td>
-                <td className="px-3 text-xs">{p.paidConfirmed === true ? "مؤكد الدفع" : p.date ? "تاريخ دفع مسجل — غير مطابق للمستحقات الحالية" : "لا يوجد تاريخ دفع مسجل"}</td>
-                <td className="px-3 text-xs">{p.disputeFlag === true ? <span className="text-destructive">متنازع{p.disputeNotes ? ` — ${p.disputeNotes}` : ""}</span> : p.disputeFlag === false ? "لا" : <Unknown />}{p.disputeFlag !== true && p.disputeNotes ? <div className="text-muted-foreground">{p.disputeNotes}</div> : null}</td>
-                <td className="px-3 text-xs">{p.method || "—"} · {p.reference || "—"}</td>
-              </tr>))}
-          </Table>}
-      </Panel>
+function Shipments({ r }: { r: OfficialPaymentsReport }) {
+  return (
+    <Panel title={`الشحنات (${r.shipments.length})`}>
+      <p className="mb-3 text-xs text-muted-foreground">يُعرض الوزنان جنباً إلى جنب كما سُجّلا؛ اختلافهما لا يعني خطأ ولا يُعدَّل تلقائياً.</p>
+      {r.shipments.length === 0 ? <p className="text-sm text-muted-foreground">لا شحنات في هذا الموسم.</p> :
+        <Table head={["الشحنة", "الوجهة", "وزن الشحنة المسجل", "مجموع أوزان تسليماتها"]}>
+          {r.shipments.map((s) => (
+            <tr key={s.id}><td className="num px-3 py-2"><Ship className="me-1 inline size-3.5 text-primary" />#{s.id}</td><td className="px-3">{s.destination ?? "غير معروف"}</td>
+              <td className="num px-3">{kgv(s.reportedWeightKg)}</td><td className="num px-3">{kgv(s.linkedWeightKg)}</td></tr>))}
+        </Table>}
+    </Panel>
+  );
+}
+
+function errMsg(e: unknown) {
+  const d = (e as { data?: { error?: string; message?: string } } | null)?.data;
+  return d?.error || d?.message || "تعذّر تأكيد حفظ الدرجة. حدّث الصفحة للتحقق قبل إعادة المحاولة.";
+}
+
+function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsReport }) {
+  const qc = useQueryClient();
+  const m = useCompleteMissingDeliveryGrade();
+  const [grade, setGrade] = useState("");
+  const [grader, setGrader] = useState("");
+  const [err, setErr] = useState("");
+  async function save() {
+    if (!grade || !grader) { setErr("اختر الدرجة واسم المقيّم"); return; }
+    setErr("");
+    try {
+      await m.mutateAsync({ id: d.id, data: { grade, graderName: grader } });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: [getGetOfficialPaymentsReportQueryKey()[0]] }),
+        qc.invalidateQueries({ queryKey: getGetTraceStateQueryKey() }),
+        qc.invalidateQueries({ queryKey: getGetTraceSummaryQueryKey() }),
+      ]);
+    } catch (e) { setErr(errMsg(e)); }
+  }
+  return (
+    <div className="no-print mt-2 flex flex-wrap items-center gap-2">
+      <select aria-label="الدرجة" className={inputCls + " h-9 w-32"} value={grade} onChange={(e) => setGrade(e.target.value)} data-testid={`select-grade-${d.id}`}>
+        <option value="">— الدرجة —</option>{r.grades.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <select aria-label="المقيّم" className={inputCls + " h-9 w-40"} value={grader} onChange={(e) => setGrader(e.target.value)} data-testid={`select-grader-${d.id}`}>
+        <option value="">— المقيّم —</option>{r.graders.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <Btn className="h-9" disabled={m.isPending} onClick={save} data-testid={`button-save-grade-${d.id}`}>{m.isPending ? "جارٍ الحفظ" : "حفظ الدرجة"}</Btn>
+      {err && <span className="w-full text-xs text-destructive" role="alert">{err}</span>}
+    </div>
+  );
+}
+
+export function PaymentDetail() {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const [season, setSeason] = useState("");
+  const q = useReport(season);
+  const r = q.data;
+  const g = r?.growers.find((x) => String(x.id) === id);
+  const canFill = can(user, "evaluation", "deliveries.edit");
+  const [printedAt, setPrintedAt] = useState(() => new Date().toLocaleString("en-GB"));
+
+  if (q.isLoading) return <Skeleton />;
+  if (q.isError || !r) return <ReportError error={q.error} onRetry={() => q.refetch()} />;
+  const missing = g?.deliveries.filter((d) => d.grade == null) ?? [];
+
+  return (
+    <div>
+      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/payments" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowRight className="size-4" />تقرير الدفعات</Link>
+        <div className="flex items-center gap-2">
+          <select aria-label="الموسم" className={inputCls + " h-9 w-36"} value={season || r.season} onChange={(e) => setSeason(e.target.value)}>
+            {(r.seasons.length ? r.seasons : [r.season]).map((x) => <option key={x} value={x}>{x}</option>)}</select>
+          {g && <Btn variant="ghost" onClick={() => { setPrintedAt(new Date().toLocaleString("en-GB")); setTimeout(() => window.print(), 50); }} data-testid="button-print"><Printer className="size-4" />طباعة الكشف</Btn>}
+        </div>
+      </div>
+      {!g ? <Empty title="المزارع غير موجود في هذا الموسم" body={`لا يوجد سجل رسمي لهذا المزارع في موسم ${r.season}.`} href="/payments" cta="العودة للتقرير" /> : (
+        <article className="print-receipt print-long rise space-y-5 rounded-2xl border bg-card p-5 md:p-7" data-testid="statement">
+          <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+            <div><div className="text-xs text-muted-foreground">كشف حساب المزارع — الموسم {r.season}</div>
+              <h1 className="font-display text-2xl">{g.name}</h1><div className="text-sm text-muted-foreground">{g.village ?? ""}</div></div>
+            <div className="text-end text-xs"><StatusPill s={g.status} />{g.paidDate && <div className="num mt-1">تاريخ الدفع: {g.paidDate}</div>}
+              <div className="mt-1">نطاق التسليمات: <RangeLine r={r} /></div><div className="print-only num mt-1">طُبع: {printedAt}</div></div>
+          </header>
+
+          {g.incomplete && <div className="rounded-lg bg-[hsl(48_90%_90%)] p-3 text-sm text-[hsl(35_70%_25%)]"><b>سجلات غير مكتملة.</b> بعض تسليمات هذا المزارع تنقصها بيانات.</div>}
+          {(g.paymentReview || missing.length > 0) && <div className="flex gap-2 rounded-lg bg-[hsl(36_60%_93%)] p-3 text-sm text-[hsl(30_60%_28%)]"><AlertTriangle className="mt-0.5 size-4 shrink-0" />قد تحتاج الدفعة إلى مراجعة. استكمال الدرجات لا يغيّر المبلغ الرسمي تلقائياً.</div>}
+          {g.status === "disputed" || g.disputeFlag ? <div className="rounded-lg bg-destructive/[0.07] p-3 text-sm text-destructive"><b>متنازع عليها.</b> {g.disputeNotes ?? "لا ملاحظات مسجلة."}</div>
+            : g.disputeNotes ? <div className="rounded-lg bg-muted p-3 text-sm">{g.disputeNotes}</div> : null}
+
+          <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[["الوزن الإجمالي", kgv(g.grossWeightKg)], ["الحصة الرسمية", kgv(g.shareKg)], ["الفرق", g.differenceKg == null ? "—" : `${fmt(g.differenceKg)} كغ`], ["المبلغ الرسمي", ils(g.amountIls)]].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-muted/60 p-3"><div className="text-xs text-muted-foreground">{k}</div><div className="num font-display text-lg">{v}</div></div>))}
+          </section>
+          <p className="text-sm text-muted-foreground">{diffText(g)} السعر الضمني {rate(g.impliedRate)} — للعلم فقط وليس قاعدة تسعير.</p>
+          <div><div className="mb-1 text-xs text-muted-foreground">توزيع الدرجات</div><Breakdown g={g} /></div>
+
+          {missing.length > 0 && (
+            <section className="rounded-xl border border-[hsl(45_80%_70%)] bg-[hsl(48_90%_94%)] p-4">
+              <h2 className="font-display text-base text-[hsl(35_70%_25%)]">تسليمات تحتاج مراجعة ({missing.length})</h2>
+              <ul className="mt-2 space-y-3">{missing.map((d) => (
+                <li key={d.id} className="text-sm"><span className="num">#{d.id} · {d.date ?? "تاريخ غير مسجل"} · {kgv(d.weightKg)}</span> — الدرجة غير مسجلة{d.notes ? ` — ${d.notes}` : ""}
+                  {canFill ? <GradeFill d={d} r={r} /> : <div className="no-print text-xs text-muted-foreground">استكمال الدرجة يتطلب صلاحية التقييم أو تعديل التسليمات.</div>}</li>))}</ul>
+            </section>)}
+
+          <section><h2 className="font-display mb-2 text-base">جميع التسليمات المصدر ({g.deliveries.length})</h2>
+            <Table head={["الرقم", "التاريخ", "الوزن", "الدرجة", "المقيّم", "ملاحظات", "الشحن"]}>
+              {g.deliveries.map((d) => (
+                <tr key={d.id} className={`align-top ${d.grade == null ? "bg-[hsl(48_90%_94%)]" : ""}`} data-testid={`row-delivery-${d.id}`}>
+                  <td className="num px-3 py-2">#{d.id}</td><td className="num px-3 py-2">{d.date ?? "غير مسجل"}</td><td className="num px-3 py-2">{kgv(d.weightKg)}</td>
+                  <td className="px-3 py-2">{d.grade ?? <span className="text-[hsl(35_70%_30%)]">غير مسجلة</span>}
+                    {d.gradeCompletedAt && <div className="num text-[11px] text-muted-foreground">استُكملت {dt(d.gradeCompletedAt)}{d.gradeRecordedBy ? ` — ${d.gradeRecordedBy}` : ""}</div>}</td>
+                  <td className="px-3 py-2">{d.graderName ?? "—"}</td>
+                  <td className="px-3 py-2 text-xs">{d.notes ?? "—"}{d.legible === false && <div className="text-muted-foreground">السجل الورقي غير مقروء</div>}</td>
+                  <td className="px-3 py-2">{d.unshipped ? <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[11px]">غير مشحونة بعد</span> : "—"}</td>
+                </tr>))}
+            </Table></section>
+        </article>)}
     </div>
   );
 }

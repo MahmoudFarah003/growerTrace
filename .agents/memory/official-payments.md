@@ -1,0 +1,25 @@
+---
+name: Official seasonal payment semantics
+description: User-confirmed meaning of source payment values and incomplete delivery corrections
+---
+The payments table is authoritative: calculated_share_kg is the official share and amount_ils is the total owed for the season, already in ILS. Never recompute amounts or invent grade coefficients, prices, exchange rates, or partial-payment balances.
+
+**Why:** The user explicitly clarified that these inputs and a paid-amount column do not exist. Delivery rows explain the source records, not a recoverable pricing formula.
+
+**How to apply:** Show gross delivered weight, official share and their neutral difference; where share is lower, state that the reason is not recorded. amount_ils / calculated_share_kg is informational only; guard zero or missing share. Dispute flag overrides status; otherwise paid_date present means paid, absent means unpaid.
+
+For the current single-season dataset, derive the displayed range from MIN/MAX delivery dates. Do not hardcode dates or silently assign all deliveries to multiple seasons if another season appears.
+
+**Why:** The user approved this derivation for one season, but there is no delivery-to-season relationship.
+
+**How to apply:** Require an explicit mapping decision before supporting multiple seasons.
+
+Keep every grade-null delivery visible with its original notes in a yellow review list; flag its grower as incomplete. Staff may fill a NULL grade, including on historical rows, with a grader name and audited actor/time/before/after. This is a narrow exception to historical immutability, not permission to replace an existing grade or change financial values.
+
+**Why:** The user expressly requested completion of missing human decisions and warned that the official payment must not change automatically.
+
+**How to apply:** Only fill missing grades, preserve source notes/legibility/weights, and warn that the payment may need review afterward.
+
+Deliveries with no shipment link are “غير مشحونة بعد”. Show shipment reported total and sum of linked delivery gross weights side by side without declaring their difference an error.
+
+**Why:** The user explicitly treats both weights as recorded facts, not values to reconcile automatically.

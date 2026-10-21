@@ -82,7 +82,8 @@ function AnonGate() {
 function Shell({ children }: { children: ReactNode }) {
   const { user, logout, loggingOut } = useAuth();
   const [loc] = useLocation();
-  const q = useGetTraceState({ query: { queryKey: getGetTraceStateQueryKey(), enabled: loc !== "/", refetchInterval: loc === "/" ? false : 30000, retry: false } });
+  const independentReport = loc === "/" || loc === "/payments" || loc.startsWith("/payments/");
+  const q = useGetTraceState({ query: { queryKey: getGetTraceStateQueryKey(), enabled: !independentReport, refetchInterval: independentReport ? false : 30000, retry: false } });
   const [open, setOpen] = useState(false);
   const tools = toolNav.filter((n) => !n.perm || can(user, ...n.perm));
   const isOn = (href: string) => href === "/" ? loc === "/" : loc === href || loc.startsWith(href + "/");
@@ -146,7 +147,7 @@ function Shell({ children }: { children: ReactNode }) {
             </Link>); })}
         </nav>
         <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 md:px-8 md:pt-8 lg:pb-8">
-          {loc === "/" ? children : q.isLoading ? <Skeleton /> : q.data ? (
+          {independentReport ? children : q.isLoading ? <Skeleton /> : q.data ? (
             <TraceProvider state={q.data} refetch={() => void q.refetch()}>{children}</TraceProvider>
           ) : (
             <div className="rounded-xl border border-destructive/30 bg-card p-8 text-center" role="alert">

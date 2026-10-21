@@ -15,6 +15,47 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /growertrace/payments-report:
+    get:
+      operationId: getOfficialPaymentsReport
+      parameters:
+        - in: query
+          name: season
+          schema: {type: string}
+      responses:
+        '200':
+          description: Official stored seasonal values with source deliveries
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OfficialPaymentsReport'}
+        '409':
+          description: Season mapping is ambiguous
+  /growertrace/deliveries/{id}/complete-grade:
+    post:
+      operationId: completeMissingDeliveryGrade
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MissingGradeInput'
+      responses:
+        '200':
+          description: Grade recorded without altering payment
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: string}
+        '409':
+          description: Delivery already has a grade
   /growertrace/summary:
     get:
       operationId: getTraceSummary
@@ -364,6 +405,80 @@ components:
       schema:
         type: string
   schemas:
+    MissingGradeInput:
+      type: object
+      required: [grade, graderName]
+      properties:
+        grade: {type: string, minLength: 1, maxLength: 200}
+        graderName: {type: string, minLength: 1, maxLength: 200}
+    OfficialReportDelivery:
+      type: object
+      required: [id, date, weightKg, grade, graderName, notes, legible, unshipped, gradeCompletedAt, gradeRecordedBy]
+      properties:
+        id: {type: integer}
+        date: {type: [string, "null"]}
+        weightKg: {type: [number, "null"]}
+        grade: {type: [string, "null"]}
+        graderName: {type: [string, "null"]}
+        notes: {type: [string, "null"]}
+        legible: {type: [boolean, "null"]}
+        unshipped: {type: boolean}
+        gradeCompletedAt: {type: [string, "null"]}
+        gradeRecordedBy: {type: [string, "null"]}
+    OfficialReportGrower:
+      type: object
+      required: [id, name, village, grossWeightKg, shareKg, amountIls, differenceKg, impliedRate, status, paidDate, disputeFlag, disputeNotes, incomplete, paymentReview, gradeBreakdown, deliveries]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        village: {type: [string, "null"]}
+        grossWeightKg: {type: [number, "null"]}
+        shareKg: {type: [number, "null"]}
+        amountIls: {type: [number, "null"]}
+        differenceKg: {type: [number, "null"]}
+        impliedRate: {type: [number, "null"]}
+        status: {type: string, enum: [paid, unpaid, disputed, unrecorded]}
+        paidDate: {type: [string, "null"]}
+        disputeFlag: {type: boolean}
+        disputeNotes: {type: [string, "null"]}
+        incomplete: {type: boolean}
+        paymentReview: {type: boolean}
+        gradeBreakdown:
+          type: array
+          items:
+            type: object
+            required: [grade, weightKg, count]
+            properties:
+              grade: {type: [string, "null"]}
+              weightKg: {type: [number, "null"]}
+              count: {type: integer}
+        deliveries:
+          type: array
+          items: {$ref: '#/components/schemas/OfficialReportDelivery'}
+    OfficialPaymentsReport:
+      type: object
+      required: [season, seasons, dateFrom, dateTo, unshippedCount, grades, graders, growers, shipments]
+      properties:
+        season: {type: string}
+        seasons: {type: array, items: {type: string}}
+        dateFrom: {type: [string, "null"]}
+        dateTo: {type: [string, "null"]}
+        unshippedCount: {type: integer}
+        grades: {type: array, items: {type: string}}
+        graders: {type: array, items: {type: string}}
+        growers:
+          type: array
+          items: {$ref: '#/components/schemas/OfficialReportGrower'}
+        shipments:
+          type: array
+          items:
+            type: object
+            required: [id, destination, reportedWeightKg, linkedWeightKg]
+            properties:
+              id: {type: integer}
+              destination: {type: [string, "null"]}
+              reportedWeightKg: {type: [number, "null"]}
+              linkedWeightKg: {type: [number, "null"]}
     ManagerSetupStatus:
       type: object
       required: [setupRequired, cooperativeName, setupVerified]

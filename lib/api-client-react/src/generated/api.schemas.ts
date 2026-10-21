@@ -5,6 +5,109 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface MissingGradeInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  grade: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  graderName: string;
+}
+
+export interface OfficialReportDelivery {
+  id: number;
+  /** @nullable */
+  date: string | null;
+  /** @nullable */
+  weightKg: number | null;
+  /** @nullable */
+  grade: string | null;
+  /** @nullable */
+  graderName: string | null;
+  /** @nullable */
+  notes: string | null;
+  /** @nullable */
+  legible: boolean | null;
+  unshipped: boolean;
+  /** @nullable */
+  gradeCompletedAt: string | null;
+  /** @nullable */
+  gradeRecordedBy: string | null;
+}
+
+export type OfficialReportGrowerStatus = typeof OfficialReportGrowerStatus[keyof typeof OfficialReportGrowerStatus];
+
+
+export const OfficialReportGrowerStatus = {
+  paid: 'paid',
+  unpaid: 'unpaid',
+  disputed: 'disputed',
+  unrecorded: 'unrecorded',
+} as const;
+
+export type OfficialReportGrowerGradeBreakdownItem = {
+  /** @nullable */
+  grade: string | null;
+  /** @nullable */
+  weightKg: number | null;
+  count: number;
+};
+
+export interface OfficialReportGrower {
+  id: number;
+  name: string;
+  /** @nullable */
+  village: string | null;
+  /** @nullable */
+  grossWeightKg: number | null;
+  /** @nullable */
+  shareKg: number | null;
+  /** @nullable */
+  amountIls: number | null;
+  /** @nullable */
+  differenceKg: number | null;
+  /** @nullable */
+  impliedRate: number | null;
+  status: OfficialReportGrowerStatus;
+  /** @nullable */
+  paidDate: string | null;
+  disputeFlag: boolean;
+  /** @nullable */
+  disputeNotes: string | null;
+  incomplete: boolean;
+  paymentReview: boolean;
+  gradeBreakdown: OfficialReportGrowerGradeBreakdownItem[];
+  deliveries: OfficialReportDelivery[];
+}
+
+export type OfficialPaymentsReportShipmentsItem = {
+  id: number;
+  /** @nullable */
+  destination: string | null;
+  /** @nullable */
+  reportedWeightKg: number | null;
+  /** @nullable */
+  linkedWeightKg: number | null;
+};
+
+export interface OfficialPaymentsReport {
+  season: string;
+  seasons: string[];
+  /** @nullable */
+  dateFrom: string | null;
+  /** @nullable */
+  dateTo: string | null;
+  unshippedCount: number;
+  grades: string[];
+  graders: string[];
+  growers: OfficialReportGrower[];
+  shipments: OfficialPaymentsReportShipmentsItem[];
+}
+
 export interface ManagerSetupStatus {
   setupRequired: boolean;
   cooperativeName: string;
@@ -410,6 +513,14 @@ export type AuditEvent = Audit;
 export interface HealthStatus {
   status: string;
 }
+
+export type GetOfficialPaymentsReportParams = {
+season?: string;
+};
+
+export type CompleteMissingDeliveryGrade200 = {
+  message: string;
+};
 
 export type GetTraceSummary200 = {
   /** @minimum 0 */

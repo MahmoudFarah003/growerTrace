@@ -409,3 +409,16 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;op
   .print-receipt { position: absolute; inset: 0; margin: 0; box-shadow: none !important; border: 0 !important; }
   .no-print { display: none !important; }
 }
+
+@media print {
+  body:has(.print-long) *:not(:has(.print-long)):not(.print-long):not(.print-long *) { display: none !important; }
+  body:has(.print-long) *:has(.print-long) { position: static !important; margin: 0 !important; padding: 0 !important; width: auto !important; min-height: 0 !important; overflow: visible !important; }
+  .print-receipt.print-long { position: static; inset: auto; height: auto; overflow: visible !important; padding: 0 !important; animation: none !important; transform: none !important; }
+  .print-long table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .print-long thead { display: table-header-group; }
+  .print-long tr { break-inside: avoid; page-break-inside: avoid; }
+  .print-long .overflow-x-auto { overflow: visible !important; }
+  .print-only { display: block !important; }
+  @page { size: A4; margin: 12mm; }
+}
+.print-only { display: none; }
