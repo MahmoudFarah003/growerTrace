@@ -4,6 +4,12 @@ description: User-defined purpose of the cooperative's internal operational syst
 ---
 The user proposes the working name GrowerTrace for an internal web application managing grower deliveries, evaluation, payments, and export shipment tracking.
 
+The user explicitly includes entitlement calculation and payment statements in scope. Pricing formulas, deductions, approval rules, and statement formats have not yet been specified.
+
+**Why:** Financial tracking is part of the crop lifecycle, not merely sales totals.
+
+**How to apply:** Include entitlements and payment statements in requirements; distinguish confirmed scope from proposed calculation policies.
+
 The user explicitly states: "مش مجرد dashboard تعرض أرقام؛ هو نظام يربط دورة المحصول من لحظة التسليم إلى لحظة دفع المستحقات وإثبات مصدر الشحنة."
 
 The user requires a digital record for every delivery: the receiving employee records the grower, weight, and delivery date; each delivery receives a unique number and is saved directly to the database instead of relying on paper.
