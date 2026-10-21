@@ -1,1 +1,2 @@
 - [JSX instrumentation](jsx-instrumentation.md) — explicit JSX generic arguments can break the preview transform; prefer inferred component types.
+- [GrowerTrace scope](growertrace-scope.md) — operational crop lifecycle and shipment provenance, not merely a numerical dashboard.
