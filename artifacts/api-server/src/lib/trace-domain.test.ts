@@ -67,6 +67,10 @@ test("retained historical values stay immutable; new tariff approvals and paymen
   assert.ok(csv.includes("'=TEST"));
   assert.ok(csv.includes("60"));
   assert.ok(!csv.includes("JOD"));
+  assert.ok(csv.includes("درجة الجودة"));
+  assert.ok(csv.includes("A / B / C"));
+  assert.ok(csv.includes("غير مصنّفة"));
+  assert.ok(!csv.includes("الدرجة"));
   assert.throws(() => traceCsv(s,"statement",growerId),/معطّل/);
   const cmd: TraceCommand = {action:"addGrower",payload:{name:"Other"},version:s.version,requestId:randomUUID()};
   applyCommand(s,admin,cmd);

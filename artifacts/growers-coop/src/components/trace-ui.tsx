@@ -83,3 +83,16 @@ export function Historical({ className }: { className?: string }) {
 export function Unknown() {
   return <span className="text-xs italic text-muted-foreground">غير معروف</span>;
 }
+
+export const GRADE_LABEL = "درجة الجودة";
+export const GRADE_MISSING = "غير مصنّفة";
+export const GRADE_HELPER = "A / B / C";
+export const gradeText = (g: string | null | undefined) => (g == null || String(g).trim() === "" ? GRADE_MISSING : String(g));
+export function GradeDisplay({ grade, className }: { grade: string | null | undefined; className?: string }) {
+  if (grade == null || String(grade).trim() === "")
+    return <span className={cn("grade-missing inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium", className)} data-testid="badge-grade-missing">{GRADE_MISSING}</span>;
+  return <span className={className}>{grade}</span>;
+}
+export function GradeHelper({ className }: { className?: string }) {
+  return <span dir="ltr" className={cn("grade-helper block text-[11px] font-normal text-muted-foreground", className)} data-testid="text-grade-helper">{GRADE_HELPER}</span>;
+}

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
 import { Download, Ship, ArrowRight, ChevronLeft } from "lucide-react";
 import { useTrace, can, kg, dt, today, decimals, isDate, remaining, lastGrade, isLegacy, buyersOf, buyerName, linesTotal, known } from "@/lib/trace";
-import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls } from "@/components/trace-ui";
+import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls, GradeDisplay, GRADE_HELPER } from "@/components/trace-ui";
 
 export function Shipments() {
   const { state: s, run, pending } = useTrace();
@@ -46,10 +46,11 @@ export function Shipments() {
             </div>
             <fieldset>
               <legend className="mb-2 text-sm font-medium">التخصيص من التوريدات</legend>
+              <p className="mb-2 text-xs text-muted-foreground">درجة الجودة: <span dir="ltr">{GRADE_HELPER}</span></p>
               {err.lines && <p role="alert" className="mb-2 text-xs text-destructive">{err.lines}</p>}
-              <Table head={["التوريد", "المزارع", "المحصول/الدرجة", "المتبقي", "وزن الشحنة (كغ)"]}>
+              <Table head={["التوريد", "المزارع", "المحصول/درجة الجودة", "المتبقي", "وزن الشحنة (كغ)"]}>
                 {avail.map((d) => (
-                  <tr key={d.id}><td className="num px-3 py-2">{d.number}</td><td className="px-3">{s.growers.find((g) => g.id === d.growerId)?.name}</td><td className="px-3">{d.crop} · {lastGrade(d)}</td><td className="num px-3">{kg(remaining(s, d))}</td>
+                  <tr key={d.id}><td className="num px-3 py-2">{d.number}</td><td className="px-3">{s.growers.find((g) => g.id === d.growerId)?.name}</td><td className="px-3">{d.crop} · <GradeDisplay grade={lastGrade(d)} /></td><td className="num px-3">{kg(remaining(s, d))}</td>
                     <td className="px-3 py-1.5"><label className="sr-only" htmlFor={"l" + d.id}>وزن {d.number}</label>
                       <div className="flex items-center gap-1"><input id={"l" + d.id} dir="ltr" inputMode="decimal" className={inputCls + " h-9 w-28"} value={lines[d.id] ?? ""} onChange={(e) => setLines({ ...lines, [d.id]: e.target.value })} data-testid={`input-line-${d.id}`} />
                         <button type="button" className="text-xs text-primary hover:underline" onClick={() => setLines({ ...lines, [d.id]: String(remaining(s, d)) })}>الكل</button></div>
@@ -118,10 +119,11 @@ export function ShipmentDetail() {
         <p className="mt-3 text-xs text-muted-foreground">ملف المشتري سجل أثر داخلي للتعاونية — ليس شهادة منشأ رسمية، ولا يتضمن أي معلومات مالية.</p>
       </Panel>
       <Panel title="الأثر حتى المزارع">
-        <Table head={["التوريد", "المزارع", "القرية", "المحصول", "الدرجة", "تاريخ الاستلام", "الوزن"]}>
+        <p className="mb-2 text-xs text-muted-foreground">درجة الجودة: <span dir="ltr">{GRADE_HELPER}</span></p>
+        <Table head={["التوريد", "المزارع", "القرية", "المحصول", "درجة الجودة", "تاريخ الاستلام", "الوزن"]}>
           {sh.lines.map((l, i) => { const d = s.deliveries.find((x) => x.id === l.deliveryId); const g = s.growers.find((x) => x.id === d?.growerId); return (
             <tr key={i}><td className="num px-3 py-2.5">{d ? <Link href={`/deliveries/${d.id}`} className="text-primary hover:underline">{d.number}</Link> : "—"}</td><td className="px-3">{g?.name ?? "—"}</td><td className="px-3">{g?.village ?? "—"}</td>
-              <td className="px-3">{d ? known(d.crop) : "—"}</td><td className="px-3">{d ? (lastGrade(d) || "—") : "—"}{d && isLegacy(d) && d.legacyGrade ? <span className="text-xs text-muted-foreground"> (أصلية)</span> : null}</td><td className="num px-3">{d ? known(d.date) : "—"}</td><td className="num px-3 font-medium">{l.allocationUnknown ? <Unknown /> : kg(l.weight)}</td></tr>); })}
+              <td className="px-3">{d ? known(d.crop) : "—"}</td><td className="px-3">{d ? <GradeDisplay grade={lastGrade(d)} /> : "—"}{d && isLegacy(d) && d.legacyGrade ? <span className="text-xs text-muted-foreground"> (أصلية)</span> : null}</td><td className="num px-3">{d ? known(d.date) : "—"}</td><td className="num px-3 font-medium">{l.allocationUnknown ? <Unknown /> : kg(l.weight)}</td></tr>); })}
         </Table>
       </Panel>
     </div>

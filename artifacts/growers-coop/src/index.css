@@ -434,3 +434,6 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;op
 .trace-progress::-webkit-progress-bar { background: hsl(var(--muted)); border-radius: 9999px; }
 .trace-progress::-webkit-progress-value { background: hsl(var(--primary)); border-radius: 9999px; }
 .trace-progress::-moz-progress-bar { background: hsl(var(--primary)); border-radius: 9999px; }
+
+.grade-missing { background: hsl(48 95% 82%); color: hsl(35 75% 22%); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print { .grade-helper { display: block !important; visibility: visible !important; } }

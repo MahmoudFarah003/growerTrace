@@ -15,7 +15,7 @@ export const statusLabel: Record<string, string> = {
   received: "مُستلمة", evaluated: "مُقيّمة", approved: "معتمدة", preparing: "قيد التجهيز", shipped: "مشحونة", delivered: "مُسلّمة",
 };
 export const actionLabel: Record<string, string> = {
-  addGrower: "إضافة مزارع", addDelivery: "استلام توريد", evaluate: "تقييم", approveDelivery: "اعتماد توريد", addPrice: "اعتماد سعر",
+  addGrower: "إضافة مزارع", addDelivery: "استلام توريد", evaluate: "تقييم درجة الجودة", approveDelivery: "اعتماد توريد", addPrice: "اعتماد سعر",
   addPayment: "تسجيل دفعة", createShipment: "إنشاء شحنة", addBuyer: "إضافة مشترٍ", updateShipment: "تحديث شحنة", setStaff: "تعيين صلاحية", editGrower: "تعديل مزارع", editDelivery: "تعديل توريد",
 };
 

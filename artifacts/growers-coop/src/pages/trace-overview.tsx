@@ -5,6 +5,7 @@ import { Clock, Scale, Ship, ClipboardCheck, RefreshCw, AlertTriangle, Lock, Arr
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/trace";
 import { DailyDeliveriesChart, buildDays, dayFullFormat } from "@/components/daily-deliveries-chart";
+import { GradeDisplay, GradeHelper } from "@/components/trace-ui";
 
 const nf = new Intl.NumberFormat("ar-EG");
 const nf1 = new Intl.NumberFormat("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -141,11 +142,12 @@ export default function Overview() {
           <h2 className="flex items-center gap-2 text-2xl font-bold"><AlertTriangle className="size-6 text-[hsl(28_70%_40%)]" />تحتاج انتباه</h2>
           {!d ? <div className="h-32 animate-pulse rounded-2xl bg-muted" aria-busy="true" aria-label="جارٍ التحميل" /> : <>
             <Attn title="تسليمات بسجلات غير مكتملة" count={d.incompleteDeliveries.length}>
+              {d.incompleteDeliveries.some(x => x.reasons.includes("درجة الجودة غير مصنّفة")) && <GradeHelper />}
               {d.incompleteDeliveries.length === 0 ? <p className="text-base text-muted-foreground">جميع سجلات التسليم مكتملة.</p> :
                 <ul className="space-y-1">{d.incompleteDeliveries.map((x) => (
                   <Item key={x.id} testid={`link-incomplete-${x.id}`} href={canFinance && x.growerId != null ? `/payments/${x.growerId}?delivery=${x.id}#delivery-${x.id}` : `/deliveries/${x.id}/receipt`}>
                     <div className="text-base font-semibold">تسليم <span className="num">#{x.id}</span> · {x.growerName ?? "مزارع غير معروف"}</div>
-                    {x.reasons.length > 0 && <ul className="mt-1 list-inside list-disc text-sm text-[hsl(30_70%_28%)]">{x.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+                    {x.reasons.length > 0 && <ul className="mt-1 list-inside list-disc text-sm text-[hsl(30_70%_28%)]">{x.reasons.map((r, i) => <li key={i}>{r === "درجة الجودة غير مصنّفة" ? <>درجة الجودة: <GradeDisplay grade={null} /></> : r}</li>)}</ul>}
                     {x.notes && <p className="mt-1 text-sm text-muted-foreground">{x.notes}</p>}
                   </Item>))}</ul>}
             </Attn>

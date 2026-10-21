@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { can, dt } from "@/lib/trace";
-import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls } from "@/components/trace-ui";
+import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls, GradeDisplay, GradeHelper, GRADE_HELPER, gradeText } from "@/components/trace-ui";
 
 const fmt = (n: number | null | undefined, d = 3) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
 const kgv = (n: number | null | undefined) => n == null ? "غير مسجل" : `${fmt(n)} كغ`;
@@ -36,12 +36,12 @@ export function diffText(g: OfficialReportGrower) {
 }
 
 const breakdownText = (g: OfficialReportGrower) =>
-  g.gradeBreakdown.map((b) => `${b.grade ?? "بلا درجة"}: ${b.weightKg == null ? "غير مسجل" : fmt(b.weightKg) + " كغ"} (${b.count})`).join(" | ");
+  g.gradeBreakdown.map((b) => `${gradeText(b.grade)}: ${b.weightKg == null ? "غير مسجل" : fmt(b.weightKg) + " كغ"} (${b.count})`).join(" | ");
 
 function Breakdown({ g }: { g: OfficialReportGrower }) {
   return <div className="flex flex-wrap gap-1">{g.gradeBreakdown.map((b, i) => (
-    <span key={i} className={`num rounded px-1.5 py-0.5 text-[11px] ${b.grade == null ? "bg-[hsl(48_90%_88%)] text-[hsl(35_70%_25%)]" : "bg-muted"}`}>
-      {b.grade ?? "بلا درجة"} · {b.weightKg == null ? "—" : fmt(b.weightKg)} ({b.count})</span>))}</div>;
+    <span key={i} className={`num rounded px-1.5 py-0.5 text-[11px] ${b.grade == null || b.grade.trim() === "" ? "grade-missing" : "bg-muted"}`}>
+      {gradeText(b.grade)} · {b.weightKg == null ? "—" : fmt(b.weightKg)} ({b.count})</span>))}</div>;
 }
 
 function RangeLine({ r }: { r: OfficialPaymentsReport }) {
@@ -69,8 +69,8 @@ const csvCell = (v: unknown) => {
 
 function exportCsv(r: OfficialPaymentsReport, rows: OfficialReportGrower[]) {
   const lines: unknown[][] = [
-    ["الموسم", r.season], ["نطاق التسليمات", `${r.dateFrom ?? ""} - ${r.dateTo ?? ""}`], [],
-    ["المزارع", "القرية", "الوزن الإجمالي (كغ)", "توزيع الدرجات", "الحصة (كغ)", "الفرق (كغ)", "المبلغ الرسمي (ILS)", ...(SHOW_DERIVED_RATE ? ["السعر الضمني (معلومة فقط)"] : []), "الحالة", "تاريخ الدفع", "ملاحظات النزاع", "سجلات غير مكتملة", "تحتاج مراجعة الدفع"],
+    ["الموسم", r.season], ["نطاق التسليمات", `${r.dateFrom ?? ""} - ${r.dateTo ?? ""}`], ["درجة الجودة", GRADE_HELPER], [],
+    ["المزارع", "القرية", "الوزن الإجمالي (كغ)", "توزيع درجات الجودة", "الحصة (كغ)", "الفرق (كغ)", "المبلغ الرسمي (ILS)", ...(SHOW_DERIVED_RATE ? ["السعر الضمني (معلومة فقط)"] : []), "الحالة", "تاريخ الدفع", "ملاحظات النزاع", "سجلات غير مكتملة", "تحتاج مراجعة الدفع"],
     ...rows.map((g) => [g.name, g.village ?? "", g.grossWeightKg ?? "", breakdownText(g), g.shareKg ?? "", g.differenceKg ?? "", g.amountIls ?? "", ...(SHOW_DERIVED_RATE ? [g.impliedRate ?? ""] : []), statusAr[g.status], g.paidDate ?? "", g.disputeNotes ?? "", g.incomplete ? "نعم" : "لا", g.paymentReview ? "نعم" : "لا"]),
   ];
   const csv = "\uFEFF" + lines.map((l) => l.map(csvCell).join(",")).join("\r\n");
@@ -118,9 +118,10 @@ export default function Payments() {
           </Panel>
 
           <Panel title={`المزارعون — موسم ${r.season} (${rows.length})`}>
+            <p className="mb-2 text-xs text-muted-foreground">درجة الجودة: <span dir="ltr">{GRADE_HELPER}</span></p>
             {SHOW_DERIVED_RATE && <p className="mb-3 flex items-start gap-2 text-xs text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />السعر الضمني = المبلغ ÷ الحصة، للعلم فقط وليس قاعدة تسعير.</p>}
             {rows.length === 0 ? <Empty title={onlyDisputed ? "لا نزاعات" : "لا مزارعين في هذا الموسم"} body={onlyDisputed ? "لا يوجد مزارع بحالة متنازع عليها ضمن هذا الموسم." : "لا توجد سجلات رسمية لهذا الموسم."} /> :
-              <Table head={["المزارع", "الوزن الإجمالي", "توزيع الدرجات", "الحصة", "الفرق", "المبلغ الرسمي", ...(SHOW_DERIVED_RATE ? ["السعر الضمني"] : []), "الحالة"]}>
+              <Table head={["المزارع", "الوزن الإجمالي", "توزيع درجات الجودة", "الحصة", "الفرق", "المبلغ الرسمي", ...(SHOW_DERIVED_RATE ? ["السعر الضمني"] : []), "الحالة"]}>
                 {rows.map((g) => {
                   const disputed = g.status === "disputed";
                   return (
@@ -166,7 +167,7 @@ function Shipments({ r }: { r: OfficialPaymentsReport }) {
 
 function errMsg(e: unknown) {
   const d = (e as { data?: { error?: string; message?: string } } | null)?.data;
-  return d?.error || d?.message || "تعذّر تأكيد حفظ الدرجة. حدّث الصفحة للتحقق قبل إعادة المحاولة.";
+  return d?.error || d?.message || "تعذّر تأكيد حفظ درجة الجودة. حدّث الصفحة للتحقق قبل إعادة المحاولة.";
 }
 
 function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsReport }) {
@@ -176,7 +177,7 @@ function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsRep
   const [grader, setGrader] = useState("");
   const [err, setErr] = useState("");
   async function save() {
-    if (!grade || !grader) { setErr("اختر الدرجة واسم المقيّم"); return; }
+    if (!grade || !grader) { setErr("اختر درجة الجودة واسم المقيّم"); return; }
     setErr("");
     try {
       await m.mutateAsync({ id: d.id, data: { grade, graderName: grader } });
@@ -191,11 +192,11 @@ function GradeFill({ d, r }: { d: OfficialReportDelivery; r: OfficialPaymentsRep
   }
   return (
     <div className="no-print mt-2 flex flex-wrap items-center gap-2">
-      <select aria-label="الدرجة" className={inputCls + " h-9 w-32"} value={grade} onChange={(e) => setGrade(e.target.value)} data-testid={`select-grade-${d.id}`}>
-        <option value="">— الدرجة —</option>{r.grades.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+      <select aria-label="درجة الجودة" className={inputCls + " h-9 w-32"} value={grade} onChange={(e) => setGrade(e.target.value)} data-testid={`select-grade-${d.id}`}>
+        <option value="">اختيار درجة الجودة</option>{r.grades.map((x) => <option key={x} value={x}>{x}</option>)}</select>
       <select aria-label="المقيّم" className={inputCls + " h-9 w-40"} value={grader} onChange={(e) => setGrader(e.target.value)} data-testid={`select-grader-${d.id}`}>
         <option value="">— المقيّم —</option>{r.graders.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-      <Btn className="h-9" disabled={m.isPending} onClick={save} data-testid={`button-save-grade-${d.id}`}>{m.isPending ? "جارٍ الحفظ" : "حفظ الدرجة"}</Btn>
+      <Btn className="h-9" disabled={m.isPending} onClick={save} data-testid={`button-save-grade-${d.id}`}>{m.isPending ? "جارٍ الحفظ" : "حفظ درجة الجودة"}</Btn>
       {err && <span className="w-full text-xs text-destructive" role="alert">{err}</span>}
     </div>
   );
@@ -245,11 +246,11 @@ export function PaymentDetail() {
           {focusId && <div className="no-print rounded-lg border border-primary/25 bg-accent/50 p-3 text-sm" data-testid="trace-focus-note">
             {!focused ? <>التسليم #{focusId} غير موجود في كشف هذا المزارع لموسم {r.season}. جرّب موسماً آخر.</>
               : focused.grade == null ? <>استكمال سجل التسليم #{focused.id} من قسم «تسليمات تحتاج مراجعة» أدناه.{focused.legible !== true && " ملاحظة: هذا الإجراء لا يغيّر حالة مقروئية السجل الورقي؛ سيبقى السجل غير مكتمل للتتبع ما لم تكن المقروئية مسجلة."}</>
-              : focused.legible !== true ? <>الدرجة مسجلة للتسليم #{focused.id}، لكن السجل الورقي {focused.legible === false ? "غير مقروء" : "مقروئيته غير مسجلة"}. هذا المسار لا يغيّر المقروئية، لذا يبقى سجل التتبع غير مكتمل.</>
-              : <>التسليم #{focused.id} مسجّل بدرجة ومقيّم؛ لا حاجة لاستكمال من هنا.</>}
+              : focused.legible !== true ? <>درجة الجودة مسجلة للتسليم #{focused.id}، لكن السجل الورقي {focused.legible === false ? "غير مقروء" : "مقروئيته غير مسجلة"}. هذا المسار لا يغيّر المقروئية، لذا يبقى سجل التتبع غير مكتمل.</>
+              : <>التسليم #{focused.id} مسجّل بدرجة جودة ومقيّم؛ لا حاجة لاستكمال من هنا.</>}
           </div>}
           {g.incomplete && <div className="rounded-lg bg-[hsl(48_90%_90%)] p-3 text-sm text-[hsl(35_70%_25%)]"><b>سجلات غير مكتملة.</b> بعض تسليمات هذا المزارع تنقصها بيانات.</div>}
-          {(g.paymentReview || missing.length > 0) && <div className="flex gap-2 rounded-lg bg-[hsl(36_60%_93%)] p-3 text-sm text-[hsl(30_60%_28%)]"><AlertTriangle className="mt-0.5 size-4 shrink-0" />قد تحتاج الدفعة إلى مراجعة. استكمال الدرجات لا يغيّر المبلغ الرسمي تلقائياً.</div>}
+          {(g.paymentReview || missing.length > 0) && <div className="flex gap-2 rounded-lg bg-[hsl(36_60%_93%)] p-3 text-sm text-[hsl(30_60%_28%)]"><AlertTriangle className="mt-0.5 size-4 shrink-0" />قد تحتاج الدفعة إلى مراجعة. استكمال درجات الجودة لا يغيّر المبلغ الرسمي تلقائياً.</div>}
           {g.status === "disputed" || g.disputeFlag ? <div className="rounded-lg bg-destructive/[0.07] p-3 text-sm text-destructive"><b>متنازع عليها.</b> {g.disputeNotes ?? "لا ملاحظات مسجلة."}</div>
             : g.disputeNotes ? <div className="rounded-lg bg-muted p-3 text-sm">{g.disputeNotes}</div> : null}
 
@@ -258,22 +259,22 @@ export function PaymentDetail() {
               <div key={k} className="rounded-lg bg-muted/60 p-3"><div className="text-xs text-muted-foreground">{k}</div><div className="num font-display text-lg">{v}</div></div>))}
           </section>
           <p className="text-sm text-muted-foreground">{diffText(g)}{SHOW_DERIVED_RATE && <> السعر الضمني {rate(g.impliedRate)} — للعلم فقط وليس قاعدة تسعير.</>}</p>
-          <div><div className="mb-1 text-xs text-muted-foreground">توزيع الدرجات</div><Breakdown g={g} /></div>
+          <div><div className="mb-1 text-xs text-muted-foreground">توزيع درجات الجودة</div><Breakdown g={g} /><GradeHelper className="mt-1" /></div>
 
           {missing.length > 0 && (
             <section className="rounded-xl border border-[hsl(45_80%_70%)] bg-[hsl(48_90%_94%)] p-4">
-              <h2 className="font-display text-base text-[hsl(35_70%_25%)]">تسليمات تحتاج مراجعة ({missing.length})</h2>
+              <h2 className="font-display text-base text-[hsl(35_70%_25%)]">تسليمات تحتاج مراجعة ({missing.length})</h2><GradeHelper />
               <ul className="mt-2 space-y-3">{missing.map((d) => (
-                <li key={d.id} id={`review-delivery-${d.id}`} tabIndex={-1} className="text-sm"><span className="num">#{d.id} · {d.date ?? "تاريخ غير مسجل"} · {kgv(d.weightKg)}</span> — الدرجة غير مسجلة{d.notes ? ` — ${d.notes}` : ""}
-                  {canFill ? <GradeFill d={d} r={r} /> : <div className="no-print text-xs text-muted-foreground">استكمال الدرجة يتطلب صلاحية التقييم أو تعديل التسليمات.</div>}</li>))}</ul>
+                <li key={d.id} id={`review-delivery-${d.id}`} tabIndex={-1} className="text-sm"><span className="num">#{d.id} · {d.date ?? "تاريخ غير مسجل"} · {kgv(d.weightKg)}</span> — درجة الجودة <GradeDisplay grade={d.grade} />{d.notes ? ` — ${d.notes}` : ""}
+                  {canFill ? <GradeFill d={d} r={r} /> : <div className="no-print text-xs text-muted-foreground">استكمال درجة الجودة يتطلب صلاحية التقييم أو تعديل التسليمات.</div>}</li>))}</ul>
             </section>)}
 
-          <section><h2 className="font-display mb-2 text-base">جميع التسليمات المصدر ({g.deliveries.length})</h2>
-            <Table head={["الرقم", "التاريخ", "الوزن", "الدرجة", "المقيّم", "ملاحظات", "الشحن"]}>
+          <section><h2 className="font-display mb-2 text-base">جميع التسليمات المصدر ({g.deliveries.length})</h2><p className="mb-2 text-xs text-muted-foreground">درجة الجودة: <span dir="ltr">{GRADE_HELPER}</span></p>
+            <Table head={["الرقم", "التاريخ", "الوزن", "درجة الجودة", "المقيّم", "ملاحظات", "الشحن"]}>
               {g.deliveries.map((d) => (
-                <tr key={d.id} id={`delivery-${d.id}`} tabIndex={-1} className={`align-top outline-none ${String(d.id) === focusId ? "ring-2 ring-inset ring-primary" : ""} ${d.grade == null ? "bg-[hsl(48_90%_94%)]" : ""}`} data-testid={`row-delivery-${d.id}`}>
+                <tr key={d.id} id={`delivery-${d.id}`} tabIndex={-1} className={`align-top outline-none ${String(d.id) === focusId ? "ring-2 ring-inset ring-primary" : ""} ${d.grade == null || d.grade.trim() === "" ? "bg-[hsl(48_90%_94%)]" : ""}`} data-testid={`row-delivery-${d.id}`}>
                   <td className="num px-3 py-2">#{d.id}</td><td className="num px-3 py-2">{d.date ?? "غير مسجل"}</td><td className="num px-3 py-2">{kgv(d.weightKg)}</td>
-                  <td className="px-3 py-2">{d.grade ?? <span className="text-[hsl(35_70%_30%)]">غير مسجلة</span>}
+                  <td className="px-3 py-2"><GradeDisplay grade={d.grade} />
                     {d.gradeCompletedAt && <div className="num text-[11px] text-muted-foreground">استُكملت {dt(d.gradeCompletedAt)}{d.gradeRecordedBy ? ` — ${d.gradeRecordedBy}` : ""}</div>}</td>
                   <td className="px-3 py-2">{d.graderName ?? "—"}</td>
                   <td className="px-3 py-2 text-xs">{d.notes ?? "—"}{d.legible === false && <div className="text-muted-foreground">السجل الورقي غير مقروء</div>}</td>

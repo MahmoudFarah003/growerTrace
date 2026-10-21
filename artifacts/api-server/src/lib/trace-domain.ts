@@ -34,10 +34,10 @@ const intakeFields = {
 };
 function validateRecordedIntake(s: Ledger, p: z.infer<typeof schemas.addDelivery>, now: string) {
   if (p.recordedGrade !== undefined || p.graderName !== undefined || p.receivedAt !== undefined) {
-    if (!p.recordedGrade || !p.graderName || !p.receivedAt) throw new DomainError("اختر الدرجة والمقيّم وحدد تاريخ ووقت الاستلام");
+    if (!p.recordedGrade || !p.graderName || !p.receivedAt) throw new DomainError("اختر درجة الجودة والمقيّم وحدد تاريخ ووقت الاستلام");
     const grades = new Set(s.deliveries.flatMap(d => [d.recordedGrade, d.legacyGrade, ...d.evaluations.map(e => e.grade)]).filter(Boolean));
     const graders = new Set(s.deliveries.flatMap(d => [d.graderName, d.legacyGrader, ...d.evaluations.map(e => e.actor)]).filter(Boolean));
-    if (!grades.has(p.recordedGrade)) throw new DomainError("اختر درجة موجودة في سجلات التعاونية");
+    if (!grades.has(p.recordedGrade)) throw new DomainError("اختر درجة جودة موجودة في سجلات التعاونية");
     if (!graders.has(p.graderName)) throw new DomainError("اختر اسم مقيّم موجودًا في سجلات التعاونية");
     if (Date.parse(p.receivedAt) > Date.parse(now) + 300000) throw new DomainError("لا يمكن تسجيل استلام بوقت مستقبلي");
     // Date is the staff's local calendar day; the stored instant is timezone-aware.
@@ -161,7 +161,7 @@ export function applyCommand(s: Ledger, user: Staff, command: TraceCommand, now 
       const price = find(s.prices, p.priceId);
       const evaluation = d.evaluations.at(-1);
       if (d.status !== "evaluated" || !evaluation) throw new DomainError("يلزم تقييم بشري قبل الاعتماد");
-      if (price.crop !== d.crop || price.grade !== evaluation.grade || price.effectiveFrom > d.date) throw new DomainError("قاعدة التسعير لا تطابق المحصول والدرجة وتاريخ التسليم");
+      if (price.crop !== d.crop || price.grade !== evaluation.grade || price.effectiveFrom > d.date) throw new DomainError("قاعدة التسعير لا تطابق المحصول ودرجة الجودة وتاريخ التسليم");
       const value = Math.round(grams(evaluation.acceptedWeight) * cents(price.unitPrice) / 1000);
       if (!Number.isSafeInteger(value)) throw new DomainError("قيمة المستحق تتجاوز الحد المسموح");
       Object.assign(d, {status: "approved", pricingId: price.id, unitPrice: price.unitPrice,

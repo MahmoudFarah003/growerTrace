@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { PageHead, Panel, Empty, Table, Btn, Field, inputCls } from "@/components/trace-ui";
 import { cn } from "@/lib/utils";
+import { GradeDisplay, GradeHelper } from "@/components/trace-ui";
 import { employeePermissionInput } from "@/lib/account-permissions";
 
 const errMsg = (e: unknown) => { const x = e as { data?: { error?: string }; message?: string }; return x.data?.error || x.message || "تعذر تنفيذ العملية"; };
@@ -254,6 +255,7 @@ export function Staff() {
 
 /* ---------- audit ---------- */
 const accountAction: Record<string, string> = {
+  completeDeliveryGrade: "استكمال درجة الجودة",
   "employee.create": "إنشاء موظف", "employee.update": "تعديل موظف", "employee.reset": "إعادة تعيين كلمة المرور", "employee.disable": "تعطيل حساب", "employee.enable": "تفعيل حساب",
   "cooperative.update": "تعديل ملف التعاونية", "auth.login": "تسجيل دخول", "auth.logout": "تسجيل خروج", "auth.password": "تعيين كلمة مرور", "account.request": "طلب إنشاء حساب",
 };
@@ -261,13 +263,16 @@ const show = (v: unknown) => v == null ? "—" : Array.isArray(v) ? v.join("، "
 
 function Diff({ e }: { e: AccountAuditEvent }) {
   const keys = Array.from(new Set([...Object.keys(e.before ?? {}), ...Object.keys(e.after ?? {})]));
+  const gradeKeys = new Set(["grade","recordedGrade","legacyGrade"]);
   if (!keys.length) return null;
   return (
     <div className="mt-2 overflow-x-auto rounded-md border text-xs">
+      {keys.some(k => gradeKeys.has(k)) && <GradeHelper />}
       <table className="w-full"><thead className="bg-muted/60 text-muted-foreground"><tr><th className="px-2 py-1 text-right font-normal">الحقل</th><th className="px-2 py-1 text-right font-normal">قبل</th><th className="px-2 py-1 text-right font-normal">بعد</th></tr></thead>
         <tbody>{keys.map((k) => {
           const b = show(e.before?.[k]), a = show(e.after?.[k]);
-          return <tr key={k} className="border-t"><td className="px-2 py-1 font-mono" dir="ltr">{k}</td><td className={cn("px-2 py-1", b !== a && "text-destructive line-through decoration-destructive/40")}>{b}</td><td className={cn("px-2 py-1", b !== a && "font-medium text-[hsl(78_35%_30%)]")}>{a}</td></tr>;
+          const isGrade = gradeKeys.has(k);
+          return <tr key={k} className="border-t"><td className="px-2 py-1" dir={isGrade ? "rtl" : "ltr"}>{isGrade ? "درجة الجودة" : k}</td><td className={cn("px-2 py-1", b !== a && "text-destructive line-through decoration-destructive/40")}>{isGrade ? <GradeDisplay grade={typeof e.before?.[k] === "string" ? String(e.before[k]) : null} /> : b}</td><td className={cn("px-2 py-1", b !== a && "font-medium text-[hsl(78_35%_30%)]")}>{isGrade ? <GradeDisplay grade={typeof e.after?.[k] === "string" ? String(e.after[k]) : null} /> : a}</td></tr>;
         })}</tbody></table>
     </div>
   );

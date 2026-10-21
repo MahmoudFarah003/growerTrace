@@ -74,15 +74,15 @@ export async function readOfficialPayments(c: PoolClient, cooperativeId: number,
 /** Only fill an absent human decision; never replace a grade or change a payment. */
 export async function completeAbsentGrade(c: PoolClient, actor: {id: string; name: string; cooperativeId: number}, deliveryId: number, grade: string, graderName: string) {
   grade = grade.trim(); graderName = graderName.trim();
-  if (!grade || !graderName || grade.length > 200 || graderName.length > 200) throw new DomainError("اختر الدرجة واسم المقيّم");
+  if (!grade || !graderName || grade.length > 200 || graderName.length > 200) throw new DomainError("اختر درجة الجودة واسم المقيّم");
   const found = await c.query("SELECT delivery_id,grade,grader_name,notes,legible FROM deliveries WHERE cooperative_id=$1 AND delivery_id=$2 FOR UPDATE", [actor.cooperativeId, deliveryId]);
   const old = found.rows[0];
   if (!old) throw new DomainError("التسليم غير موجود",404);
-  if (old.grade !== null) throw new DomainError("سُجلت درجة لهذا التسليم بالفعل؛ حدّث الصفحة للاطلاع عليها",409);
+  if (old.grade !== null) throw new DomainError("سُجلت درجة جودة لهذا التسليم بالفعل؛ حدّث الصفحة للاطلاع عليها",409);
   const choices = (await c.query(`SELECT
     EXISTS(SELECT 1 FROM deliveries WHERE cooperative_id=$1 AND grade=$2) AS grade_exists,
     EXISTS(SELECT 1 FROM deliveries WHERE cooperative_id=$1 AND grader_name=$3) AS grader_exists`, [actor.cooperativeId,grade,graderName])).rows[0];
-  if (!choices.grade_exists || !choices.grader_exists) throw new DomainError("اختر الدرجة والمقيّم من السجلات الموجودة");
+  if (!choices.grade_exists || !choices.grader_exists) throw new DomainError("اختر درجة الجودة والمقيّم من السجلات الموجودة");
   await c.query("UPDATE deliveries SET grade=$3,grader_name=$4 WHERE cooperative_id=$1 AND delivery_id=$2 AND grade IS NULL", [actor.cooperativeId,deliveryId,grade,graderName]);
   await audit(c,actor,"completeDeliveryGrade","delivery",String(deliveryId),
     {grade:old.grade,graderName:old.grader_name,notes:old.notes,legible:old.legible},

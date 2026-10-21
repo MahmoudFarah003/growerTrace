@@ -7,7 +7,7 @@ import {
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/trace";
-import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls } from "@/components/trace-ui";
+import { PageHead, Panel, Empty, Table, Btn, Skeleton, inputCls, GradeDisplay, GradeHelper, GRADE_HELPER, gradeText } from "@/components/trace-ui";
 
 const fmt = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 3 });
 const kgv = (n: number | null | undefined) => n == null ? "غير مسجل" : `${fmt(n)} كغ`;
@@ -46,16 +46,17 @@ function exportCsv(r: TraceabilityReport, s: TraceabilityShipment) {
     ["وزن الشحنة المسجل / Reported weight (kg)", s.reportedWeightKg ?? ""],
     ["مجموع أوزان التسليمات / Linked deliveries weight (kg)", s.linkedWeightKg ?? ""],
     ["الاكتمال / Completeness", `${s.completeCount} / ${s.deliveryCount} (${pct(s)}%)`],
+    ["درجة الجودة / Quality grade", GRADE_HELPER],
     ["حالة السجل / Record status", s.ready ? "جاهز للتدقيق / Ready for audit (record completeness, not a certificate)" : "غير مكتمل / Incomplete"],
     [],
-    ["التسليم / Delivery", "المزارع / Grower", "القرية / Village", "التاريخ / Date", "الوزن (كغ) / Weight (kg)", "الدرجة / Grade", "المقيّم / Grader", "المقروئية / Legible", "ملاحظات / Notes", "مكتمل / Complete", "الأسباب / Reasons"],
-    ...s.deliveries.map((d) => [d.id, d.growerName ?? "", d.village ?? "", d.date ?? "", d.weightKg ?? "", d.grade ?? "", d.graderName ?? "", legibleAr(d.legible), d.notes ?? "", d.complete ? "نعم" : "لا", d.reasons.join(" | ")]),
+    ["التسليم / Delivery", "المزارع / Grower", "القرية / Village", "التاريخ / Date", "الوزن (كغ) / Weight (kg)", "درجة الجودة / Quality grade", "المقيّم / Grader", "المقروئية / Legible", "ملاحظات / Notes", "مكتمل / Complete", "الأسباب / Reasons"],
+    ...s.deliveries.map((d) => [d.id, d.growerName ?? "", d.village ?? "", d.date ?? "", d.weightKg ?? "", gradeText(d.grade), d.graderName ?? "", legibleAr(d.legible), d.notes ?? "", d.complete ? "نعم" : "لا", d.reasons.join(" | ")]),
     [],
     ["المزارع / Grower", "عدد التسليمات / Count", "الوزن (كغ) / Weight (kg)"],
     ...s.growerTotals.map((g) => [g.growerName ?? "غير معروف", g.count, g.weightKg ?? ""]),
     [],
-    ["الدرجة / Grade", "عدد التسليمات / Count", "الوزن (كغ) / Weight (kg)"],
-    ...s.gradeTotals.map((g) => [g.grade ?? "غير معروفة", g.count, g.weightKg ?? ""]),
+    ["درجة الجودة / Quality grade", "عدد التسليمات / Count", "الوزن (كغ) / Weight (kg)"],
+    ...s.gradeTotals.map((g) => [gradeText(g.grade), g.count, g.weightKg ?? ""]),
   ];
   const csv = "\uFEFF" + rows.map((l) => l.map(csvCell).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -77,7 +78,7 @@ function DeliveryRow({ d, canFinance }: { d: TraceabilityDelivery; canFinance: b
       <td className="px-3 py-2">{na(d.village)}</td>
       <td className="num px-3 py-2">{na(d.date)}</td>
       <td className="num px-3 py-2">{kgv(d.weightKg)}</td>
-      <td className="px-3 py-2">{na(d.grade)}</td>
+      <td className="px-3 py-2"><GradeDisplay grade={d.grade} /></td>
       <td className="px-3 py-2">{na(d.graderName)}</td>
       <td className="px-3 py-2 text-xs">{legibleAr(d.legible)}{d.notes && <div className="mt-1 text-muted-foreground">{d.notes}</div>}</td>
       <td className="px-3 py-2 text-xs">
@@ -138,8 +139,9 @@ function Report({ r, s, canFinance }: { r: TraceabilityReport; s: TraceabilitySh
 
       <section>
         <h3 className="font-display mb-2 text-base">التسليمات المرتبطة · Linked deliveries ({s.deliveries.length})</h3>
+        <p className="mb-2 text-xs text-muted-foreground">درجة الجودة · Quality grade: <span dir="ltr">{GRADE_HELPER}</span></p>
         {s.deliveries.length === 0 ? <p className="text-sm text-muted-foreground">لا تسليمات مرتبطة بهذه الشحنة.</p> :
-          <Table head={["التسليم / Delivery", "المزارع / Grower", "القرية / Village", "التاريخ / Date", "الوزن / Weight (kg)", "الدرجة / Grade", "المقيّم / Grader", "المقروئية والملاحظات / Legibility & notes", "الاكتمال / Completeness"]}>
+          <Table head={["التسليم / Delivery", "المزارع / Grower", "القرية / Village", "التاريخ / Date", "الوزن / Weight (kg)", "درجة الجودة / Quality grade", "المقيّم / Grader", "المقروئية والملاحظات / Legibility & notes", "الاكتمال / Completeness"]}>
             {s.deliveries.map((d) => <DeliveryRow key={d.id} d={d} canFinance={canFinance} />)}
           </Table>}
       </section>
@@ -149,9 +151,9 @@ function Report({ r, s, canFinance }: { r: TraceabilityReport; s: TraceabilitySh
           <Table head={["المزارع / Grower", "التسليمات / Count", "الوزن / Weight (kg)"]}>
             {s.growerTotals.map((g, i) => <tr key={i}><td className="px-3 py-2">{g.growerName ?? "غير معروف"}</td><td className="num px-3">{g.count}</td><td className="num px-3">{kgv(g.weightKg)}</td></tr>)}
           </Table></div>
-        <div><h3 className="font-display mb-2 text-base">حسب الدرجة · By grade</h3>
-          <Table head={["الدرجة / Grade", "التسليمات / Count", "الوزن / Weight (kg)"]}>
-            {s.gradeTotals.map((g, i) => <tr key={i} className={g.grade == null ? "bg-[hsl(48_90%_92%)]" : ""}><td className="px-3 py-2">{g.grade ?? "غير معروفة"}</td><td className="num px-3">{g.count}</td><td className="num px-3">{kgv(g.weightKg)}</td></tr>)}
+        <div><h3 className="font-display mb-2 text-base">حسب درجة الجودة · By quality grade</h3><GradeHelper className="mb-2" />
+          <Table head={["درجة الجودة / Quality grade", "التسليمات / Count", "الوزن / Weight (kg)"]}>
+            {s.gradeTotals.map((g, i) => <tr key={i} className={g.grade == null ? "bg-[hsl(48_90%_92%)]" : ""}><td className="px-3 py-2"><GradeDisplay grade={g.grade} /></td><td className="num px-3">{g.count}</td><td className="num px-3">{kgv(g.weightKg)}</td></tr>)}
           </Table></div>
       </section>
     </article>

@@ -30,6 +30,10 @@ A complete traceability delivery requires grower_id, delivery_date, gross_weight
 
 **How to apply:** Show all incomplete rows and reasons. Reuse audited missing-grade completion, but never silently set legible=true or imply that filling a grade alone resolves unreadable records. Display both shipment reported weight and linked gross-weight sum neutrally.
 
+Grade codes have no documented quality-ranking meanings in the source data. The user requests the Arabic display label “درجة الجودة”, with “A / B / C” as a neutral helper rather than invented descriptions of each code. Missing quality grades are displayed as “غير مصنّفة”; this is presentation only, never a stored grade value.
+
+**Why:** The user expressly forbids inventing the meaning of grade codes or changing data/calculations while clarifying the UI.
+
 **Why:** Shipment provenance must be grounded in original delivery records rather than re-entered or disconnected buyer documentation.
 
 **How to apply:** Preserve shipment-to-delivery relationships and generate buyer-facing traceability exports from those linked records. Do not treat the export as official certification.

@@ -9,7 +9,7 @@ export function traceabilityReasons(d: SourceDelivery): string[] {
   if (d.growerId === null) reasons.push("المزارع غير مسجل");
   if (!d.date) reasons.push("تاريخ التسليم غير مسجل");
   if (d.weightKg === null) reasons.push("الوزن غير مسجل");
-  if (d.grade === null || !d.grade.trim()) reasons.push("الدرجة غير مسجلة");
+  if (d.grade === null || !d.grade.trim()) reasons.push("درجة الجودة غير مصنّفة");
   if (!d.graderName?.trim()) reasons.push("اسم المقيّم غير مسجل");
   if (d.legible !== true) reasons.push(d.legible === false ? "السجل غير مقروء" : "قابلية قراءة السجل غير موثقة");
   return reasons;

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "wouter";
 import { Plus, ArrowRight, Lock, ClipboardCheck, BadgeCheck, Archive, Pencil } from "lucide-react";
 import { useTrace, can, kg, money, dt, today, decimals, isDate, accepted, hasAccepted, lastGrade, allocated, round2, isLegacy, known, UNKNOWN, type XDelivery } from "@/lib/trace";
-import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls } from "@/components/trace-ui";
+import { PageHead, Panel, Field, Empty, Table, Btn, Status, Historical, Unknown, inputCls, GradeDisplay, GradeHelper } from "@/components/trace-ui";
 import { LEGACY_TARIFF_ENABLED } from "@/lib/trace";
 
 export { QuickDeliveries as Deliveries, DeliveryReceipt } from "./trace-intake";
@@ -54,7 +54,7 @@ export function OldDeliveries() {
               {list.map((d) => (
                 <tr key={d.id} data-testid={`row-delivery-${d.id}`}>
                   <td className="num px-3 py-2.5 font-medium">{d.number}<div className="text-xs text-muted-foreground">{known(d.date)}</div></td>
-                  <td className="px-3">{s.growers.find((g) => g.id === d.growerId)?.name ?? "—"}</td><td className="px-3">{known(d.crop)}{lastGrade(d) && <span className="text-muted-foreground"> · {lastGrade(d)}{isLegacy(d) ? " (أصلية)" : ""}</span>}</td>
+                  <td className="px-3">{s.growers.find((g) => g.id === d.growerId)?.name ?? "—"}</td><td className="px-3">{known(d.crop)}<span className="text-muted-foreground"> · <GradeDisplay grade={lastGrade(d)} />{lastGrade(d) && isLegacy(d) ? " (أصلية)" : ""}</span></td>
                   <td className="num px-3">{d.weight != null ? kg(d.weight) : <Unknown />}</td><td className="num px-3">{isLegacy(d) ? <Unknown /> : hasAccepted(d) ? kg(accepted(d)) : "—"}</td>
                   <td className="px-3">{isLegacy(d) ? <Historical /> : <Status s={d.status} />}</td>
                   <td className="px-3"><Link href={`/deliveries/${d.id}`} className="text-primary hover:underline" data-testid={`link-delivery-${d.id}`}>التفاصيل</Link></td>
@@ -89,7 +89,7 @@ export function DeliveryDetail() {
   async function evaluate(e: FormEvent) {
     e.preventDefault();
     const er: Record<string, string> = {}; const w = Number(ev.acceptedWeight);
-    if (!ev.grade.trim()) er.grade = "الدرجة مطلوبة";
+    if (!ev.grade.trim()) er.grade = "درجة الجودة مطلوبة";
     if (!(w > 0) || ev.acceptedWeight === "" || !decimals(ev.acceptedWeight, 3) || w > d!.weight) er.acceptedWeight = `وزن موجب حتى ${d!.weight} بثلاث خانات عشرية كحد أقصى`;
     if (isRevision && !ev.reason.trim()) er.reason = "سبب المراجعة مطلوب";
     setEvErr(er); if (Object.keys(er).length) return;
@@ -116,9 +116,9 @@ export function DeliveryDetail() {
           {legacy && (
             <Panel title="القرار الأصلي الموثّق">
               <div className="rounded-lg border border-dashed border-[hsl(30_50%_45%)] bg-[hsl(36_60%_94%)] p-4 text-sm">
-                <div className="flex items-center gap-2 font-medium text-[hsl(30_60%_28%)]"><Archive className="size-4" />درجة سُجّلت في النظام القديم — ليست تقييماً جديداً</div>
+                <div className="flex items-center gap-2 font-medium text-[hsl(30_60%_28%)]"><Archive className="size-4" />درجة جودة سُجّلت في النظام القديم — ليست تقييماً جديداً</div>
                 <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-                  <div><dt className="text-xs text-muted-foreground">الدرجة الأصلية</dt><dd className="font-display text-lg">{d.legacyGrade || <Unknown />}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">درجة الجودة الأصلية</dt><dd className="font-display text-lg"><GradeDisplay grade={d.legacyGrade} /><GradeHelper /></dd></div>
                   <div><dt className="text-xs text-muted-foreground">المقيّم الأصلي</dt><dd>{d.legacyGrader || <Unknown />}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">السجل الورقي مقروء</dt><dd>{d.legible === true ? "نعم" : d.legible === false ? "لا — قراءة غير مؤكدة" : <Unknown />}</dd></div>
                 </dl>
@@ -129,11 +129,12 @@ export function DeliveryDetail() {
           )}
           {!legacy && <>
           <Panel title="سجل التقييم">
+            <GradeHelper />
             {d.evaluations.length === 0 ? <p className="text-sm text-muted-foreground">لم يُقيّم بعد.</p> :
               <ol className="relative space-y-4 border-r-2 border-primary/15 pr-4">{d.evaluations.map((x, i) => (
                 <li key={i} className="relative" data-testid={`evaluation-${i}`}>
                   <span className="absolute -right-[23px] top-1 size-3 rounded-full border-2 border-card bg-primary" />
-                  <div className="text-sm"><b>{x.grade}</b> · <span className="num">{kg(x.acceptedWeight)}</span> {i > 0 && <span className="text-xs text-primary">(مراجعة)</span>}</div>
+                  <div className="text-sm"><b><GradeDisplay grade={x.grade} /></b> · <span className="num">{kg(x.acceptedWeight)}</span> {i > 0 && <span className="text-xs text-primary">(مراجعة)</span>}</div>
                   <div className="text-xs text-muted-foreground">{x.actor} · {dt(x.at)}{x.reason && <> — {x.reason}</>}</div>
                 </li>))}</ol>}
           </Panel>
@@ -172,7 +173,7 @@ export function DeliveryDetail() {
           {!legacy && d.status !== "approved" && can(s.currentUser, "evaluation") && (
             <Panel title={isRevision ? "مراجعة التقييم" : "تقييم التوريد"}>
               <form onSubmit={evaluate} className="space-y-3" noValidate>
-                <Field id="e-grade" label="الدرجة" error={evErr.grade} hint="نص حر — يجب أن يطابق درجة السعر المعتمد"><input id="e-grade" list="grades" className={inputCls} value={ev.grade} onChange={(e) => setEv({ ...ev, grade: e.target.value })} data-testid="input-eval-grade" /><datalist id="grades">{grades.map((g) => <option key={g} value={g} />)}</datalist></Field>
+                <Field id="e-grade" label="درجة الجودة" error={evErr.grade} hint="A / B / C — نص حر يجب أن يطابق درجة الجودة في السعر المعتمد"><input id="e-grade" list="grades" className={inputCls} value={ev.grade} onChange={(e) => setEv({ ...ev, grade: e.target.value })} data-testid="input-eval-grade" /><datalist id="grades">{grades.map((g) => <option key={g} value={g} />)}</datalist></Field>
                 <Field id="e-w" label="الوزن المقبول (كغ)" error={evErr.acceptedWeight}><input id="e-w" dir="ltr" inputMode="decimal" className={inputCls} value={ev.acceptedWeight} onChange={(e) => setEv({ ...ev, acceptedWeight: e.target.value })} data-testid="input-eval-weight" /></Field>
                 <Field id="e-r" label={isRevision ? "سبب المراجعة (مطلوب)" : "ملاحظات"} error={evErr.reason}><textarea id="e-r" rows={3} className={inputCls + " h-auto py-2"} value={ev.reason} onChange={(e) => setEv({ ...ev, reason: e.target.value })} data-testid="input-eval-reason" /></Field>
                 <Btn type="submit" disabled={pending} className="w-full" data-testid="button-evaluate"><ClipboardCheck className="size-4" />حفظ التقييم</Btn>
@@ -181,7 +182,7 @@ export function DeliveryDetail() {
           )}
           {LEGACY_TARIFF_ENABLED && !legacy && d.status === "evaluated" && can(s.currentUser, "approval") && (
             <Panel title="اعتماد بسعر">
-              {prices.length === 0 ? <Empty title="لا سعر مطابق" body={`يلزم سعر معتمد لـ ${d.crop} / ${grade} ساري من ${d.date} أو قبله.`} href="/pricing" cta="الأسعار" /> : (
+              {prices.length === 0 ? <Empty title="لا سعر مطابق" body={`يلزم سعر معتمد لـ ${d.crop} / درجة الجودة ${grade || "غير مصنّفة"} ساري من ${d.date} أو قبله.`} href="/pricing" cta="الأسعار" /> : (
                 <div className="space-y-3">
                   <Field id="a-price" label="السعر المطابق">
                     <select id="a-price" className={inputCls} value={priceId} onChange={(e) => { setPriceId(e.target.value); setConfirm(false); }} data-testid="select-approve-price">

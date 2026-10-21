@@ -18,7 +18,8 @@ export function traceCsv(s: Ledger, kind: string, id: string) {
       ["المشتري",sh.buyer],["معرف المشتري",sh.buyerId],["الوجهة",sh.destination],["تاريخ الشحنة",sh.date],
       ["الوزن الإجمالي الوارد في المصدر (ليس مجموع تخصيصات موثقة)",sh.reportedWeight],
       ["هذا الملف يوضح المصدر وفق سجلات التعاونية ولا يعد شهادة منشأ رسمية"],
-      ["رقم التسليم","المزارع","القرية","تاريخ التسليم","المحصول","وزن التسليم كغ","الوزن المقبول كغ","الوزن المخصص للشحنة كغ","الدرجة المعاصرة","موظف التقييم","وقت التقييم","نوع السجل","الدرجة التاريخية","الفاحص التاريخي","ملاحظات المصدر"]);
+      ["درجات الجودة","A / B / C"],
+      ["رقم التسليم","المزارع","القرية","تاريخ التسليم","المحصول","وزن التسليم كغ","الوزن المقبول كغ","الوزن المخصص للشحنة كغ","درجة الجودة المعاصرة","موظف التقييم","وقت التقييم","نوع السجل","درجة الجودة التاريخية","الفاحص التاريخي","ملاحظات المصدر"]);
     for (const line of sh.lines) {
       const d = s.deliveries.find(d => d.id === line.deliveryId);
       if (!d) throw new DomainError("رابط الشحنة يشير إلى تسليم غير موجود",500);
@@ -26,8 +27,8 @@ export function traceCsv(s: Ledger, kind: string, id: string) {
       if (!g) throw new DomainError("التسليم يشير إلى مزارع غير موجود",500);
       const e = d.evaluations.at(-1);
       rows.push([d.number,g.name,g.village,d.date,d.crop,d.weight,e?.acceptedWeight ?? "غير معروف",
-        line.allocationUnknown ? "غير معروف" : line.weight,e?.grade,e?.actor,e?.at,
-        d.legacy ? "تاريخي — غير مراجع" : "تشغيلي",d.legacyGrade,d.legacyGrader,d.legacyNotes]);
+        line.allocationUnknown ? "غير معروف" : line.weight,e?.grade?.trim() ? e.grade : "غير مصنّفة",e?.actor,e?.at,
+        d.legacy ? "تاريخي — غير مراجع" : "تشغيلي",d.legacyGrade?.trim() ? d.legacyGrade : "غير مصنّفة",d.legacyGrader,d.legacyNotes]);
     }
     rows.push(["إجمالي الوزن المخصص كغ",sh.lines.some(l => l.allocationUnknown) ? "غير معروف" :
       sh.lines.reduce((n,l) => n + Math.round(l.weight*1000),0)/1000]);
@@ -36,11 +37,12 @@ export function traceCsv(s: Ledger, kind: string, id: string) {
     if (!g) throw new DomainError("المزارع غير موجود",404);
     rows.push(["GrowerTrace — كشف المستحقات",g.name],["وقت إصدار الكشف",new Date().toISOString()],
       ["طريقة الحساب","الوزن المقبول × السعر المعتمد لكل كغ؛ تقريب إلى منزلتين عشريتين"],
-      ["رقم التسليم","التاريخ","المحصول","الدرجة","وزن التسليم كغ","الوزن المقبول كغ","السعر لكل كغ","العملة","المستحق","رقم قاعدة التسعير","اعتمد بواسطة","وقت الاعتماد"]);
+      ["درجات الجودة","A / B / C"],
+      ["رقم التسليم","التاريخ","المحصول","درجة الجودة","وزن التسليم كغ","الوزن المقبول كغ","السعر لكل كغ","العملة","المستحق","رقم قاعدة التسعير","اعتمد بواسطة","وقت الاعتماد"]);
     const deliveries = s.deliveries.filter(d => d.growerId === id && !d.legacy && d.status === "approved");
     for (const d of deliveries) {
       const e = d.evaluations.at(-1)!;
-      rows.push([d.number,d.date,d.crop,e.grade,d.weight,e.acceptedWeight,d.unitPrice,d.currency,d.amount,d.pricingId,d.approvedBy,d.approvedAt]);
+      rows.push([d.number,d.date,d.crop,e.grade?.trim() ? e.grade : "غير مصنّفة",d.weight,e.acceptedWeight,d.unitPrice,d.currency,d.amount,d.pricingId,d.approvedBy,d.approvedAt]);
     }
     rows.push([],["المدفوعات المسجلة"],["التاريخ","المبلغ","العملة","الطريقة","المرجع","الموظف","وقت التسجيل"]);
     for (const p of s.payments.filter(p => p.growerId === id && !p.legacy)) rows.push([p.date,p.amount,p.currency,p.method,p.reference,p.actor,p.at]);
@@ -50,9 +52,9 @@ export function traceCsv(s: Ledger, kind: string, id: string) {
       rows.push([cur,b.total,b.paid,b.remaining,b.remaining === 0 ? "مدفوع" : b.paid > 0 ? "مدفوع جزئياً" : "غير مدفوع"]);
     }
     rows.push([],["تسليمات تاريخية — ليست مستحقات معتمدة؛ لا سعر ولا وزن مقبول موثق"],
-      ["رقم التسليم","تاريخ المصدر","وزن التسليم كغ","الدرجة التاريخية","الفاحص التاريخي","ملاحظات المصدر"]);
+      ["رقم التسليم","تاريخ المصدر","وزن التسليم كغ","درجة الجودة التاريخية","الفاحص التاريخي","ملاحظات المصدر"]);
     for (const d of s.deliveries.filter(d => d.growerId === id && d.legacy)) {
-      rows.push([d.number,d.date,d.weight,d.legacyGrade,d.legacyGrader,d.legacyNotes]);
+      rows.push([d.number,d.date,d.weight,d.legacyGrade?.trim() ? d.legacyGrade : "غير مصنّفة",d.legacyGrader,d.legacyNotes]);
     }
     rows.push([],["سجلات مالية تاريخية — دلالة المبلغ وتاريخ المصدر غير مؤكدة؛ مستبعدة من رصيد المستحقات التشغيلي"],
       ["الموسم","المبلغ المسجل ILS","تاريخ المصدر (ليس تأكيد سداد)","حصة محسوبة كغ في المصدر","اعتراض","ملاحظات الاعتراض","تأكيد السداد"]);
