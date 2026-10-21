@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowRight, Check, ChevronDown, Printer, Search, Send, Pencil, AlertTriangle, Plus, X } from "lucide-react";
+import { ArrowRight, Check, Printer, Search, Send, Pencil, AlertTriangle, Plus, X } from "lucide-react";
 import { useTrace, can, kg, dt, isLegacy, known, UNKNOWN, actionLabel, type XDelivery, type XState } from "@/lib/trace";
 import { PageHead, Panel, Empty, Btn, Historical, Status, Unknown, inputCls, GradeDisplay, GradeHelper, GRADE_HELPER, gradeText } from "@/components/trace-ui";
 
@@ -75,7 +75,6 @@ function QuickForm({ edit, onSaved, onCancel }: { edit?: XDelivery; onSaved: (d:
   const [f, setF] = useState<Form>(init);
   const [err, setErr] = useState<Record<string, string>>({});
   const [ack, setAck] = useState(false);
-  const [cropOpen, setCropOpen] = useState(!!edit?.crop);
   const busy = useRef(false);
   const intakeReference = useRef(crypto.randomUUID());
   const grades = useMemo(() => gradesOf(s), [s]);
@@ -158,9 +157,8 @@ function QuickForm({ edit, onSaved, onCancel }: { edit?: XDelivery; onSaved: (d:
           {err.notes && <p className="mt-1 text-sm text-destructive">{err.notes}</p>}</div>
       </div>
       <div>
-        <button type="button" onClick={() => setCropOpen(!cropOpen)} className="flex items-center gap-1 text-sm text-muted-foreground" aria-expanded={cropOpen} data-testid="button-toggle-crop">
-          <ChevronDown className={"size-4 transition " + (cropOpen ? "rotate-180" : "")} />المحصول (اختياري)</button>
-        {cropOpen && <input value={f.crop} onChange={(e) => set({ crop: e.target.value })} aria-label="المحصول" className={inputCls + " mt-2 h-12"} data-testid="input-quick-crop" />}
+        <label htmlFor="q-crop" className={label}>اسم المحصول <span className="font-normal text-muted-foreground">(اختياري)</span></label>
+        <input id="q-crop" value={f.crop} onChange={(e) => set({ crop: e.target.value })} className={inputCls + " h-12"} data-testid="input-quick-crop" />
       </div>
       {edit && <div><label htmlFor="q-reason" className={label}>سبب التصحيح <span className="font-normal text-destructive">(مطلوب)</span></label>
         <p className="mb-2 text-sm text-muted-foreground">يُحفظ السبب في سجل التدقيق مع القيم السابقة والجديدة.</p>
