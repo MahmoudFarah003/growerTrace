@@ -2,14 +2,8 @@
 name: Account entry from the application
 description: User-requested signup screen and its trust boundary
 ---
-The user explicitly wants account creation on the application's user screen rather than supplying account details in chat.
+Use a standard Arabic RTL email/password login, with an in-app password change option. The user explicitly rejected Replit-based manager activation after it failed and was confusing.
 
-**Why:** The initial private-invitation-only flow did not provide the requested self-service account entry experience.
+**Why:** The manager must enter the existing cooperative directly without OAuth verification, setup codes, private files, or creating a separate empty cooperative. They explicitly authorized trusted workspace provisioning of the existing administrator's password.
 
-The user subsequently clarified that the first step is activating the manager of the **existing** تعاونية تل الرمانة, retaining its data—not opening a separate empty cooperative.
-
-The user found locating a private file and copying a setup code too complicated and asked for a simpler flow.
-
-**Why:** Security setup must not require the manager to navigate project files. Identity verification is still necessary to protect the existing cooperative.
-
-**How to apply:** Present one visible verification action, then collect account details in the application. Keep existing stable identity and historical records. Verify the original Replit subject for one-time setup; daily login remains email/password. Private operator links are recovery, not the primary user journey. Neither visiting the page nor matching an email proves administrator authority. Employee registration remains an access request after manager setup, not an automatic grant.
+**How to apply:** Preserve the manager's stable identity and all business records. Do not restore Replit activation as a prerequisite. Administrator provisioning is a trusted operator action, never a public first-visitor claim or email-match privilege grant. Passwords must be bcrypt-hashed; changing one requires the current password and revokes other sessions. Employee registration, where retained, is an unprivileged access request, never automatic administrator authority. Never store account credentials in project memory.

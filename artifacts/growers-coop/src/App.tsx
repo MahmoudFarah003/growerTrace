@@ -17,8 +17,8 @@ import Buyers from '@/pages/trace-buyers';
 import { Staff, Audit } from '@/pages/trace-admin';
 import Activate from '@/pages/activate';
 import Register from '@/pages/register';
-import LoginPage from '@/pages/login';
-import SetupPage from '@/pages/setup';
+import LoginPage, { SetupRedirect } from '@/pages/login';
+import ChangePasswordPage from '@/pages/change-password';
 import { AuthProvider } from '@/lib/auth';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
@@ -77,7 +77,8 @@ function App() {
               <Route path="/activate" component={Activate} />
               <Route path="/register" component={Register} />
               <Route path="/login" component={LoginPage} />
-              <Route path="/setup" component={SetupPage} />
+              <Route path="/setup" component={SetupRedirect} />
+              <Route path="/change-password" component={ChangePasswordPage} />
               <Route><Router /></Route>
             </Switch>
           </AuthProvider>

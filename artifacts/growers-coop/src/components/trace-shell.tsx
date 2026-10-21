@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, Hourglass, RefreshCw, ShieldOff } from "lucide-react";
-import { useGetTraceState, getGetTraceStateQueryKey, useGetManagerSetupStatus, getGetManagerSetupStatusQueryKey } from "@workspace/api-client-react";
+import { LayoutGrid, Users, Truck, Scale, Wallet, Ship, Building2, ShieldCheck, ScrollText, Menu, LogOut, Hourglass, RefreshCw, ShieldOff, KeyRound } from "lucide-react";
+import { useGetTraceState, getGetTraceStateQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { Splash, Mark } from "@/components/auth-visuals";
 import { LoginPanel } from "@/pages/login";
-import { ManagerSetupPanel } from "@/pages/setup";
 
 export { Splash, Mark, darkInput } from "@/components/auth-visuals";
 import { TraceProvider, roleLabel, can, permLabel, type Perm } from "@/lib/trace";
@@ -37,9 +36,10 @@ function Pending() {
         {user ? <>مرحباً {user.name || user.email}. </> : null}
         لا يمكنك الوصول إلى أي بيانات تشغيلية بعد. يجب أن يتحقق مدير التعاونية من هويتك ويعيّن دورك وصلاحياتك؛ تواصل معه مباشرة ثم اضغط تحقق مجدداً.
       </p>
-      <div className="mt-6 flex gap-2">
-        <button onClick={retry} data-testid="button-reload" className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground"><RefreshCw className="size-4" />تحقق مجدداً</button>
-        <button onClick={() => void logout()} data-testid="button-logout-pending" className="flex h-10 items-center gap-2 rounded-lg border border-sidebar-border px-4 text-sm"><LogOut className="size-4" />خروج</button>
+      <Link href="/change-password" data-testid="link-change-password-pending" className="mt-6 flex h-11 items-center justify-center gap-2 rounded-lg border border-sidebar-border text-sm"><KeyRound className="size-4" />تغيير كلمة المرور</Link>
+      <div className="mt-2 flex gap-2">
+        <button onClick={retry} data-testid="button-reload" className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground"><RefreshCw className="size-4" />تحقق مجدداً</button>
+        <button onClick={() => void logout()} data-testid="button-logout-pending" className="flex h-11 items-center gap-2 rounded-lg border border-sidebar-border px-4 text-sm"><LogOut className="size-4" />خروج</button>
       </div>
     </Splash>
   );
@@ -63,21 +63,12 @@ export function TraceShell({ children }: { children: ReactNode }) {
   const auth = useAuth();
   if (auth.loading) return loadingSplash;
   if (auth.error) return <Splash><div className="font-display text-xl">تعذر التحقق من الجلسة</div><button onClick={auth.retry} data-testid="button-retry-auth" className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm text-sidebar-primary-foreground"><RefreshCw className="size-4" />إعادة المحاولة</button></Splash>;
-  if (!auth.user) return <AnonGate />;
+  if (!auth.user) return <LoginPanel />;
   if (!can(auth.user, "read")) return <Pending />;
   return <Shell key={auth.user.id}>{children}</Shell>;
 }
 
 const loadingSplash = <Splash><Mark className="size-12" /><div className="mt-5 h-4 w-40 animate-pulse rounded bg-sidebar-border" /><div className="mt-3 h-3 w-56 animate-pulse rounded bg-sidebar-border/70" /></Splash>;
-
-/** anonymous visitors: manager activation first while the existing cooperative has no active manager */
-function AnonGate() {
-  const st = useGetManagerSetupStatus({ query: { queryKey: getGetManagerSetupStatusQueryKey(), retry: 1, staleTime: 15000 } });
-  if (st.isLoading) return loadingSplash;
-  if (st.error || !st.data) return <Splash><div className="font-display text-xl">تعذر التحقق من حالة التعاونية</div><p className="mt-2 text-sm opacity-70">لا يمكن تحديد ما إذا كان حساب المدير مفعّلاً. تحقق من الاتصال.</p><button onClick={() => void st.refetch()} data-testid="button-retry-setup-status" className="mt-5 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm text-sidebar-primary-foreground"><RefreshCw className="size-4" />إعادة المحاولة</button><Link href="/login" className="mt-3 block text-center text-xs text-sidebar-primary hover:underline" data-testid="link-login-fallback">لدي حساب — تسجيل الدخول</Link></Splash>;
-  if (st.data.setupRequired) return <ManagerSetupPanel cooperativeName={st.data.cooperativeName} setupVerified={st.data.setupVerified} />;
-  return <LoginPanel setupRequired={false} cooperativeName={st.data.cooperativeName} />;
-}
 
 function Shell({ children }: { children: ReactNode }) {
   const { user, logout, loggingOut } = useAuth();
@@ -124,7 +115,8 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="m-3 rounded-xl border border-sidebar-border bg-card p-4 text-sm">
           <div className="font-medium text-foreground" data-testid="text-current-user">{user.name}</div>
           <div className="mt-0.5 text-xs text-muted-foreground"><bdi dir="ltr">{user.email}</bdi> · {roleLabel[user.role]}</div>
-          <button onClick={() => void logout()} disabled={loggingOut} data-testid="button-signout" className="mt-3 inline-flex min-h-10 items-center gap-2 font-medium text-primary hover:underline disabled:opacity-50"><LogOut className="size-4" />{loggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}</button>
+          <Link href="/change-password" onClick={() => setOpen(false)} data-testid="link-change-password" className="mt-3 flex min-h-11 items-center gap-2 font-medium text-foreground hover:underline"><KeyRound className="size-4" />تغيير كلمة المرور</Link>
+          <button onClick={() => void logout()} disabled={loggingOut} data-testid="button-signout" className="inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline disabled:opacity-50"><LogOut className="size-4" />{loggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}</button>
         </div>
       )}
     </div>

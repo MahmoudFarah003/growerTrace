@@ -2,8 +2,9 @@ import { Router, type IRouter } from "express";
 import { rateLimit } from "express-rate-limit";
 import { pool } from "@workspace/db";
 import { randomUUID } from "node:crypto";
-import { RegisterAccountBody } from "@workspace/api-zod";
-import managerSetupRouter from "./manager-setup";
+import { RegisterAccountBody, ChangeOwnPasswordBody } from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/authMiddleware";
+import { managerSetupStatus } from "../lib/manager-setup";
 import { hasCredentialedAdmin } from "../lib/manager-setup";
 import {
   audit, clearSession, createSession, dummyHash, getSessionId, hashPassword, hashToken,
@@ -11,12 +12,40 @@ import {
 } from "../lib/auth";
 
 const router: IRouter = Router();
-router.use(managerSetupRouter);
+router.get("/auth/setup-status", async (_req,res) => { res.json(await managerSetupStatus(1)); });
+// Legacy verification URLs no longer initiate Replit sign-in.
+router.get(["/auth/setup/replit","/auth/setup/replit/callback"], (_req,res) => { res.redirect("/login"); });
+router.post("/auth/setup", (_req,res) => { res.status(410).json({error:"استخدم البريد الإلكتروني وكلمة المرور لتسجيل الدخول."}); });
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false,
   message: { error: "محاولات كثيرة، حاول لاحقاً" },
 });
 const failure = { error: "تعذر تسجيل الدخول أو استخدام الرابط" };
+router.post("/auth/change-password", requireAuth, authLimiter, async (req,res) => {
+  const parsed = ChangeOwnPasswordBody.strict().safeParse(req.body);
+  if (!parsed.success || !passwordIsValid(parsed.data.newPassword) || Buffer.byteLength(parsed.data.currentPassword,"utf8")>72) {
+    res.status(400).json({error:"أدخل كلمة المرور الحالية وجديدة من 12 حرفاً على الأقل و72 بايت كحد أقصى."}); return;
+  }
+  const { currentPassword, newPassword } = parsed.data;
+  if (currentPassword === newPassword) {
+    res.status(400).json({error:"اختر كلمة مرور جديدة تختلف عن الحالية."}); return;
+  }
+  const actor = req.user!;
+  const sid = await transaction(async c => {
+    const member = (await c.query("SELECT active FROM cooperative_memberships WHERE user_id=$1 FOR UPDATE",[actor.id])).rows[0];
+    const credential = (await c.query("SELECT password_hash FROM credentials WHERE user_id=$1 FOR UPDATE",[actor.id])).rows[0];
+    if (!member?.active || !credential?.password_hash || !await verifyPassword(currentPassword,credential.password_hash)) return null;
+    const passwordHash = await hashPassword(newPassword);
+    await c.query("UPDATE credentials SET password_hash=$1 WHERE user_id=$2",[passwordHash,actor.id]);
+    await c.query("UPDATE account_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL",[actor.id]);
+    await revokeSessions(c,actor.id);
+    await audit(c,actor,"password.change","account",actor.id,null,null);
+    return createSession(actor.id,c);
+  });
+  if (!sid) { res.status(400).json({error:"كلمة المرور الحالية غير صحيحة، أو الحساب غير نشط."}); return; }
+  setSessionCookie(res,sid);
+  res.json({ok:true});
+});
 const registrationLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false,
   message: { error: "طلبات كثيرة، حاول لاحقاً" },

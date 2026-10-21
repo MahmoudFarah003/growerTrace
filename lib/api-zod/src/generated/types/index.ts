@@ -23,6 +23,8 @@ export * from './authenticatedUserEnvelope';
 export * from './authUser';
 export * from './authUserEnvelope';
 export * from './buyer';
+export * from './changeOwnPassword200';
+export * from './changeOwnPasswordInput';
 export * from './completeMissingDeliveryGrade200';
 export * from './cooperativeDashboard';
 export * from './cooperativeDashboardDailyDeliveriesItem';

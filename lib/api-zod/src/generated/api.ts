@@ -8,6 +8,23 @@
 import * as zod from 'zod';
 
 
+export const changeOwnPasswordBodyCurrentPasswordMax = 128;
+
+export const changeOwnPasswordBodyNewPasswordMin = 12;
+export const changeOwnPasswordBodyNewPasswordMax = 128;
+
+
+
+export const ChangeOwnPasswordBody = zod.object({
+  "currentPassword": zod.string().min(1).max(changeOwnPasswordBodyCurrentPasswordMax),
+  "newPassword": zod.string().min(changeOwnPasswordBodyNewPasswordMin).max(changeOwnPasswordBodyNewPasswordMax)
+})
+
+export const ChangeOwnPasswordResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
 export const GetCooperativeDashboardResponse = zod.object({
   "season": zod.string().nullable(),
   "dateFrom": zod.string().nullable(),

@@ -5,6 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ChangeOwnPasswordInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  currentPassword: string;
+  /**
+     * @minLength 12
+     * @maxLength 128
+     */
+  newPassword: string;
+}
+
 export interface DashboardCertificationShipment {
   id: number;
   /** @nullable */
@@ -647,6 +660,10 @@ export type AuditEvent = Audit;
 export interface HealthStatus {
   status: string;
 }
+
+export type ChangeOwnPassword200 = {
+  ok: boolean;
+};
 
 export type GetOfficialPaymentsReportParams = {
 season?: string;

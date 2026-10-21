@@ -27,6 +27,8 @@ import type {
   ActivationLinkResponse,
   AuthUserEnvelope,
   AuthenticatedUserEnvelope,
+  ChangeOwnPassword200,
+  ChangeOwnPasswordInput,
   CompleteMissingDeliveryGrade200,
   CooperativeDashboard,
   CooperativeEnvelope,
@@ -75,6 +77,88 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getChangeOwnPasswordUrl = () => {
+
+
+
+
+  return `/api/auth/change-password`
+}
+
+export const changeOwnPassword = async (changeOwnPasswordInput: ChangeOwnPasswordInput, options?: Parameters<typeof customFetch>[1]): Promise<ChangeOwnPassword200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ChangeOwnPassword200>(getChangeOwnPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeOwnPasswordInput)
+  }
+);}
+
+
+
+
+
+export const getChangeOwnPasswordMutationKey = () => ['changeOwnPassword'] as const;
+
+export const getChangeOwnPasswordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeOwnPassword>>, TError,ChangeOwnPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeOwnPassword>>, TError,ChangeOwnPasswordMutationVariables, TContext> => {
+
+const mutationKey = getChangeOwnPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeOwnPassword>>, ChangeOwnPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeOwnPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeOwnPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changeOwnPassword>>>
+    export type ChangeOwnPasswordMutationBody = BodyType<ChangeOwnPasswordInput>
+    export type ChangeOwnPasswordMutationError = ErrorType<unknown>
+    export type ChangeOwnPasswordMutationVariables = {data: BodyType<ChangeOwnPasswordInput>}
+
+    export const useChangeOwnPassword = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeOwnPassword>>, TError,ChangeOwnPasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeOwnPassword>>,
+        TError,
+        ChangeOwnPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeOwnPasswordMutationOptions(options));
+    }
 
 export const getGetCooperativeDashboardUrl = () => {
 
