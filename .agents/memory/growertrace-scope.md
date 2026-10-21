@@ -8,6 +8,12 @@ The user explicitly states: "مش مجرد dashboard تعرض أرقام؛ هو 
 
 The user requires a digital record for every delivery: the receiving employee records the grower, weight, and delivery date; each delivery receives a unique number and is saved directly to the database instead of relying on paper.
 
+The user requires documented human evaluation: the evaluator chooses the crop grade, recorded with their identity and evaluation time. The system must preserve that decision, never decide quality on their behalf or reassess their judgment. A reason for a subsequent amendment can be documented.
+
+**Why:** Quality assessment belongs to the human evaluator; software provides traceability rather than an alternative quality judgment.
+
+**How to apply:** Link evaluations to deliveries and record evaluator identity and time. Support documenting amendment reasons without introducing automated grading or overriding human decisions.
+
 **Why:** Delivery intake must be a persistent operational record, not a browser-only dashboard entry.
 
 **How to apply:** Treat database-backed intake and unique delivery numbering as explicit requirements for implementation.
