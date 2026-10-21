@@ -22,7 +22,7 @@ export const actionLabel: Record<string, string> = {
 export const today = () => new Date().toISOString().slice(0, 10);
 export const kg = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 3 })} كغ`;
 export const money = (n: number, c: string) => `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c}`;
-export const dt = (s: string) => s.replace("T", " ").slice(0, 16);
+export { displayDateTime as dt } from "./display-date";
 export const decimals = (v: string, max: number) => { const p = v.split("."); return !p[1] || p[1].length <= max; };
 export const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 export const isCurrency = (v: string) => /^[A-Z]{3}$/.test(v);

@@ -7,6 +7,21 @@ import { traceCsv } from "./trace-export";
 import { withoutLegacyMoney } from "./official-money-policy";
 import type { Staff } from "@workspace/api-zod";
 
+test("audit timestamps survive redaction and JSON transport", () => {
+  const event = {
+    action: "employee.update",
+    createdAt: new Date("2026-10-22T09:15:30.000Z"),
+    before: { amount: 99, grade: null },
+    after: { grade: "A" },
+  };
+  const original = structuredClone(event);
+  const redacted = withoutLegacyMoney(event);
+  const transported = JSON.parse(JSON.stringify(redacted));
+  assert.equal(transported.createdAt, "2026-10-22T09:15:30.000Z");
+  assert.equal(transported.before.amount, undefined);
+  assert.deepEqual(event, original);
+});
+
 test("disabled money commands reject even replays without changing retained state",()=>{
   const s=initialLedger();
   const user:Staff={id:"admin",name:"Admin",role:"admin",permissions:["admin","read","approval","finance","shipping","export"]};

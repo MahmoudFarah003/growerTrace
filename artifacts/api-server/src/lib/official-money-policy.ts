@@ -4,6 +4,8 @@ export const officialMoneyOnlyMessage = "مسار التعرفة والحساب�
 
 const legacyKeys = new Set(["amount","unitPrice","currency","pricingId","foreignAmount","due","paid","balance","remaining"]);
 function scrub(value: unknown): unknown {
+  // PostgreSQL timestamps are native Dates, not plain records.
+  if (value instanceof Date) return new Date(value.getTime());
   if (Array.isArray(value)) return value.map(scrub);
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).filter(([key])=>!legacyKeys.has(key)).map(([key,v])=>[key,scrub(v)]));
