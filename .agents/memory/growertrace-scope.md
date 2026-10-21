@@ -4,11 +4,11 @@ description: User-defined purpose of the cooperative's internal operational syst
 ---
 The user proposes the working name GrowerTrace for an internal web application managing grower deliveries, evaluation, payments, and export shipment tracking.
 
-The user explicitly includes entitlement calculation and payment statements in scope. Pricing formulas, deductions, approval rules, and statement formats have not yet been specified.
+The user requires entitlement calculation to aggregate approved deliveries only and apply pricing rules approved by the cooperative. Show the total owed, paid amount, remaining balance, and payment status, and support a detailed statement explaining how the amount was calculated. Specific pricing formulas, deductions, approval procedures, and statement formats have not yet been specified.
 
 **Why:** Financial tracking is part of the crop lifecycle, not merely sales totals.
 
-**How to apply:** Include entitlements and payment statements in requirements; distinguish confirmed scope from proposed calculation policies.
+**How to apply:** Exclude unapproved deliveries from entitlement calculations, use cooperative-approved pricing rules, and make calculations traceable in statements. Distinguish these confirmed requirements from still-unspecified calculation policies.
 
 The user explicitly states: "مش مجرد dashboard تعرض أرقام؛ هو نظام يربط دورة المحصول من لحظة التسليم إلى لحظة دفع المستحقات وإثبات مصدر الشحنة."
 
