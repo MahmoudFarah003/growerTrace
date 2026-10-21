@@ -34,6 +34,7 @@ export * from './employeeCreatedEnvelope';
 export * from './employeesEnvelope';
 export * from './errorEnvelope';
 export * from './evaluation';
+export * from './getTraceSummary200';
 export * from './grower';
 export * from './healthStatus';
 export * from './managerSetupInput';

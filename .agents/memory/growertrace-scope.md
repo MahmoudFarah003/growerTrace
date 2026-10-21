@@ -4,6 +4,18 @@ description: User-defined purpose of the cooperative's internal operational syst
 ---
 The user proposes the working name GrowerTrace for an internal web application managing grower deliveries, evaluation, payments, and export shipment tracking.
 
+The app is for four office staff and facility/grading staff; growers do not use the app.
+
+**Why:** The user explicitly defined an internal staff workflow, not a grower portal.
+
+**How to apply:** Keep navigation and permissions staff-oriented, usable on phones/tablets beside the scale.
+
+Inspect the actual existing six-table PostgreSQL schema before planning database changes. Ask the user before adding any columns or tables; do not recreate existing tables.
+
+**Why:** The user explicitly requires building on the real schema and preserving its data rather than inventing a replacement.
+
+**How to apply:** Prefer read-only inspection and parameterized queries; obtain approval for any proposed schema extension.
+
 The user confirmed GrowerTrace as the primary visible brand, with "تعاونية تل الرمانة" beneath it.
 
 **Why:** Preserve both the product identity and cooperative attribution rather than replacing one with the other.

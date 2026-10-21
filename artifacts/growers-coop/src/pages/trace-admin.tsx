@@ -29,7 +29,7 @@ function LinkReveal({ title, url, onClose }: { title: string; url: string; onClo
   const [copied, setCopied] = useState(false);
   const full = url.startsWith("http") ? url : window.location.origin + url;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(346_40%_10%/.5)] p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(150_20%_10%/.5)] p-4">
       <div role="dialog" aria-modal="true" className="rise w-full max-w-lg rounded-xl border bg-card p-6 shadow-xl" data-testid="dialog-activation-link">
         <div className="flex items-center gap-2"><Link2 className="size-5 text-primary" /><h2 className="font-display text-xl">{title}</h2></div>
         <p className="mt-2 text-sm text-muted-foreground">هذا الرابط يظهر مرة واحدة فقط. انسخه وأرسله للموظف عبر قناة خاصة (رسالة مباشرة، لا مجموعة). يصلح لاستخدام واحد.</p>
@@ -174,7 +174,7 @@ function EditEmployee({ emp, onClose, onLink }: { emp: Employee; onClose: () => 
     catch (x) { toast({ variant: "destructive", title: "تعذر إصدار الرابط", description: errMsg(x) }); }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(346_40%_10%/.45)] p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(150_20%_10%/.45)] p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" className="rise max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()} data-testid="dialog-edit-employee">
         <div className="mb-1 flex items-center justify-between"><h2 className="font-display text-xl">{emp.name}</h2><button onClick={onClose} aria-label="إغلاق" className="rounded p-1 hover:bg-muted"><X className="size-4" /></button></div>
         <div className="mb-4 text-xs text-muted-foreground" dir="ltr">{emp.email}</div>

@@ -32,6 +32,7 @@ import type {
   EmployeeCreatedEnvelope,
   EmployeesEnvelope,
   ErrorEnvelope,
+  GetTraceSummary200,
   HealthStatus,
   ManagerSetupInput,
   ManagerSetupStatus,
@@ -68,6 +69,83 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetTraceSummaryUrl = () => {
+
+
+
+
+  return `/api/growertrace/summary`
+}
+
+/**
+ * @summary Read actual record counts for the authenticated cooperative
+ */
+export const getTraceSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetTraceSummary200> => {
+
+  return customFetch<GetTraceSummary200>(getGetTraceSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTraceSummaryQueryKey = () => {
+    return [
+    `/api/growertrace/summary`
+    ] as const;
+    }
+
+
+export const getGetTraceSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getTraceSummary>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTraceSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTraceSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTraceSummary>>> = ({ signal }) => getTraceSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTraceSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTraceSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getTraceSummary>>>
+export type GetTraceSummaryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read actual record counts for the authenticated cooperative
+ */
+
+export function useGetTraceSummary<TData = Awaited<ReturnType<typeof getTraceSummary>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTraceSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTraceSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getBeginManagerVerificationUrl = () => {
 

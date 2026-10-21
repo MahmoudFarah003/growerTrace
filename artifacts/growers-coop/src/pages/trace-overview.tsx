@@ -1,85 +1,48 @@
+import { useGetTraceSummary, getGetTraceSummaryQueryKey } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { Check, ArrowLeft } from "lucide-react";
-import { useTrace, accepted, isLegacy, remaining, ledger, kg, money, dt, actionLabel, can } from "@/lib/trace";
-import { PageHead, Panel, Status } from "@/components/trace-ui";
-import { cn } from "@/lib/utils";
+import { Users, Truck, Ship, RefreshCw, ArrowLeft } from "lucide-react";
+
+const fmt = new Intl.NumberFormat("ar-EG");
+
+const cards = [
+  { key: "growers", label: "المزارعون", icon: Users, href: "/growers" },
+  { key: "deliveries", label: "التسليمات", icon: Truck, href: "/deliveries" },
+  { key: "shipments", label: "الشحنات", icon: Ship, href: "/shipments" },
+] as const;
 
 export default function Overview() {
-  const { state: s } = useTrace();
-  const cur = s.deliveries.filter((d) => !isLegacy(d));
-  const legacyCount = s.deliveries.length - cur.length;
-  const waitingEval = cur.filter((d) => d.status === "received");
-  const waitingApprove = cur.filter((d) => d.status === "evaluated");
-  const shippable = cur.filter((d) => d.status === "approved" && remaining(s, d) > 0);
-  const received = cur.reduce((a, d) => a + d.weight, 0);
-  const acc = cur.filter((d) => d.evaluations.length).reduce((a, d) => a + accepted(d), 0);
-  const bal: Record<string, { due: number; paid: number }> = {};
-  for (const g of s.growers) for (const l of ledger(s, g.id)) { bal[l.currency] ??= { due: 0, paid: 0 }; bal[l.currency].due += l.due; bal[l.currency].paid += l.paid; }
-  const steps = [
-    { label: "سجّل أول مزارع", done: s.growers.length > 0, href: "/growers" },
-    { label: "استلم أول توريد على الميزان", done: s.deliveries.length > 0, href: "/deliveries" },
-    { label: "قيّم التوريد وحدد الوزن المقبول", done: s.deliveries.some((d) => d.evaluations.length), href: "/deliveries" },
-    { label: "اعتمد سعراً للمحصول والدرجة", done: s.prices.length > 0, href: "/pricing" },
-    { label: "اعتمد التوريد بالسعر لتنشأ المستحقات", done: s.deliveries.some((d) => d.status === "approved"), href: "/deliveries" },
-  ];
-  const allDone = steps.every((x) => x.done);
-
+  const q = useGetTraceSummary({ query: { queryKey: getGetTraceSummaryQueryKey(), refetchInterval: 30000 } });
   return (
-    <div>
-      <PageHead kicker={`مرحباً ${s.currentUser.name}`} title="لوحة التشغيل" sub={`أرقام محسوبة من سير العمل الحالي فقط، تتحدث كل ٣٠ ثانية.${legacyCount ? ` ${legacyCount} توريداً تاريخياً مستبعد من المجاميع.` : ""}`} />
-      {!allDone && (
-        <Panel title="مسار العمل" className="mb-6">
-          <ol className="grid gap-2 md:grid-cols-5">
-            {steps.map((st, i) => (
-              <li key={i}>
-                <Link href={st.href} data-testid={`link-step-${i}`} className={cn("flex h-full items-start gap-2 rounded-lg border p-3 text-sm transition hover:border-primary/40", st.done ? "border-secondary bg-secondary/40" : "bg-background")}>
-                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs", st.done ? "bg-secondary-foreground text-secondary" : "bg-primary/10 text-primary")}>{st.done ? <Check className="size-3.5" /> : i + 1}</span>
-                  {st.label}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </Panel>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["المزارعون", String(s.growers.length)], ["الوزن المستلم (الحالي)", kg(received)], ["الوزن المقبول (الحالي)", kg(acc)], ["الشحنات", String(s.shipments.length)],
-        ].map(([l, v], i) => (
-          <div key={l} className="rise rounded-xl border bg-card p-4" style={{ animationDelay: `${i * 60}ms` }}>
-            <div className="text-xs text-muted-foreground">{l}</div>
-            <div className="num mt-1 font-display text-2xl" data-testid={`stat-${i}`}>{v}</div>
-          </div>
-        ))}
-      </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Panel title="بانتظار إجراء" className="lg:col-span-2">
-          {[["بانتظار التقييم", waitingEval], ["بانتظار الاعتماد", waitingApprove]].map(([t, list]) => (
-            <div key={t as string} className="mb-4 last:mb-0">
-              <div className="mb-2 text-xs font-medium text-muted-foreground">{t as string} ({(list as typeof waitingEval).length})</div>
-              {(list as typeof waitingEval).length === 0 ? <div className="text-sm text-muted-foreground">لا شيء معلّق.</div> :
-                <ul className="divide-y rounded-lg border">{(list as typeof waitingEval).slice(0, 6).map((d) => (
-                  <li key={d.id}><Link href={`/deliveries/${d.id}`} data-testid={`link-pending-${d.id}`} className="flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-muted/50">
-                    <span><span className="num font-medium">{d.number}</span> · {s.growers.find((g) => g.id === d.growerId)?.name} · {d.crop}</span>
-                    <span className="flex items-center gap-2"><Status s={d.status} /><ArrowLeft className="size-4 opacity-40" /></span>
-                  </Link></li>))}</ul>}
-            </div>
+    <div className="mx-auto max-w-4xl">
+      <header className="rise mb-8">
+        <h1 className="text-3xl font-bold md:text-4xl">لوحة المتابعة</h1>
+        <p className="mt-2 text-base text-muted-foreground">الأعداد الكلية في سجلات التعاونية، بما فيها السجلات القديمة.</p>
+      </header>
+      {q.isError ? (
+        <div role="alert" className="rounded-2xl border border-destructive/30 bg-card p-8 text-center" data-testid="status-summary-error">
+          <div className="text-xl font-bold">تعذر تحميل الأعداد</div>
+          <p className="mt-2 text-base text-muted-foreground">تحقق من الاتصال ثم حاول مرة أخرى.</p>
+          <button onClick={() => void q.refetch()} disabled={q.isFetching} data-testid="button-retry-summary" className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground disabled:opacity-60">
+            <RefreshCw className={q.isFetching ? "size-5 animate-spin" : "size-5"} />إعادة المحاولة
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-3">
+          {cards.map((c, i) => (
+            <Link key={c.key} href={c.href} data-testid={`card-${c.key}`} className="rise group flex flex-col rounded-2xl border bg-card p-6 transition-colors hover:border-primary/40" style={{ animationDelay: `${i * 70}ms` }}>
+              <span className="flex items-center justify-between text-muted-foreground">
+                <span className="flex items-center gap-2 text-lg font-semibold text-foreground"><c.icon className="size-6 text-primary" />{c.label}</span>
+                <ArrowLeft className="size-5 opacity-40 transition-transform group-hover:-translate-x-1" />
+              </span>
+              {q.data ? (
+                <span className="num mt-6 text-5xl font-bold tabular-nums" data-testid={`count-${c.key}`}>{fmt.format(q.data[c.key])}</span>
+              ) : (
+                <span className="mt-6 h-12 w-24 animate-pulse rounded-lg bg-muted" aria-busy="true" aria-label="جارٍ التحميل" />
+              )}
+            </Link>
           ))}
-          <div className="text-xs text-muted-foreground">توريدات معتمدة متاحة للشحن: <span className="num font-medium text-foreground">{shippable.length}</span></div>
-        </Panel>
-        {can(s.currentUser, "finance") && <Panel title="المستحقات حسب العملة">
-          {Object.keys(bal).length === 0 ? <p className="text-sm text-muted-foreground">لا مستحقات بعد — تنشأ عند اعتماد التوريد بسعر.</p> :
-            <div className="space-y-3">{Object.entries(bal).map(([c, v]) => (
-              <div key={c} className="rounded-lg bg-muted/60 p-3 text-sm" data-testid={`balance-${c}`}>
-                <div className="font-display text-base">{c}</div>
-                <div className="num mt-1 grid grid-cols-3 gap-1 text-xs"><span>مستحق<br /><b>{money(v.due, "")}</b></span><span>مدفوع<br /><b>{money(v.paid, "")}</b></span><span>رصيد<br /><b className="text-primary">{money(v.due - v.paid, "")}</b></span></div>
-              </div>))}</div>}
-        </Panel>}
-      </div>
-      <Panel title="آخر النشاطات" className="mt-6" aside={can(s.currentUser, "admin") && <Link href="/audit" className="text-xs text-primary hover:underline">السجل الكامل</Link>}>
-        {s.audit.length === 0 ? <p className="text-sm text-muted-foreground">لم تُسجّل أي عملية بعد.</p> :
-          <ul className="space-y-2 text-sm">{[...s.audit].reverse().slice(0, 6).map((a) => (
-            <li key={a.id} className="flex flex-wrap gap-x-3"><span className="num text-xs text-muted-foreground">{dt(a.at)}</span><b>{actionLabel[a.action] ?? a.action}</b><span className="text-muted-foreground">{a.actor} — {a.details}</span></li>))}</ul>}
-      </Panel>
+        </div>
+      )}
     </div>
   );
 }

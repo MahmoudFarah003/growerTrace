@@ -47,12 +47,12 @@ export default function Register() {
   return (
     <Splash>
       <Mark className="size-12" />
-      <h1 className="mt-4 text-2xl font-bold text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></h1>
+      <h1 className="mt-4 text-2xl font-bold text-foreground"><bdi dir="ltr">GrowerTrace</bdi></h1>
       <div className="font-display mt-1 text-sm text-sidebar-primary">تعاونية تل الرمانة</div>
       {managerFirst ? (
         <div className="mt-6" data-testid="notice-register-manager-first">
           <KeyRound className="size-7 text-sidebar-primary" />
-          <div className="font-display mt-2 text-xl text-[hsl(36_40%_96%)]">المدير أولاً</div>
+          <div className="font-display mt-2 text-xl text-foreground">المدير أولاً</div>
           <p className="mt-2 text-sm leading-relaxed opacity-75">طلبات حسابات الموظفين تُفتح بعد تفعيل مدير التعاونية، لأنه هو من يراجعها ويمنح الصلاحيات. إن كنت المدير فافتح رابط الإعداد الخاص الذي وصلك من مشغّل المشروع.</p>
           <Link href="/setup" className="mt-5 flex h-11 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground" data-testid="link-register-to-setup">فتح حساب التعاونية</Link>
           <Link href="/login" className="mt-3 block text-center text-xs text-sidebar-primary hover:underline" data-testid="link-register-login">تسجيل الدخول</Link>
@@ -60,7 +60,7 @@ export default function Register() {
       ) : reg.isSuccess ? (
         <div className="mt-6" role="status" data-testid="status-register-done">
           <MailCheck className="size-7 text-[hsl(78_40%_60%)]" />
-          <div className="font-display mt-2 text-xl text-[hsl(36_40%_96%)]">تمت معالجة طلبك</div>
+          <div className="font-display mt-2 text-xl text-foreground">تمت معالجة طلبك</div>
           <ul className="mt-3 list-disc space-y-2 pr-5 text-sm leading-relaxed opacity-80">
             <li>إن كان البريد جديداً على النظام فادخل به وبكلمة المرور التي اخترتها.</li>
             <li>إن كان البريد مسجلاً من قبل فلم يتغير شيء: ادخل بكلمة مرورك السابقة، أو اطلب من مدير التعاونية رابط إعادة تعيين.</li>
@@ -71,7 +71,7 @@ export default function Register() {
         </div>
       ) : (
         <form onSubmit={submit} className="mt-6 space-y-3" noValidate>
-          <div className="font-display text-lg text-[hsl(36_40%_96%)]">إنشاء حساب</div>
+          <div className="font-display text-lg text-foreground">إنشاء حساب</div>
           <p className="flex gap-2 rounded-md border border-sidebar-border px-3 py-2 text-xs leading-relaxed opacity-75">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-sidebar-primary" />
             الحساب الجديد بلا أي صلاحية. بعد الإنشاء يراجع مدير التعاونية هويتك ويحدد دورك قبل أن ترى أي سجل.

@@ -81,7 +81,7 @@ function EditGrower({ g, onClose }: { g: XGrower; onClose: () => void }) {
     if (await run("editGrower", payload)) onClose();
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(346_40%_10%/.45)] p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[hsl(150_20%_10%/.45)] p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby="eg-title" className="rise w-full max-w-md rounded-xl border bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between"><h2 id="eg-title" className="font-display text-xl">تعديل {g.name}</h2><button onClick={onClose} aria-label="إغلاق" className="rounded p-1 hover:bg-muted" data-testid="button-close-edit-grower"><X className="size-4" /></button></div>
         <div className={"mb-4 rounded-lg border p-3 text-xs leading-relaxed " + (blocked ? "border-destructive/30 bg-destructive/5" : "bg-muted/50 text-muted-foreground")}>

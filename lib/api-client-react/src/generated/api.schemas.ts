@@ -406,3 +406,12 @@ export interface HealthStatus {
   status: string;
 }
 
+export type GetTraceSummary200 = {
+  /** @minimum 0 */
+  growers: number;
+  /** @minimum 0 */
+  deliveries: number;
+  /** @minimum 0 */
+  shipments: number;
+};
+

@@ -15,6 +15,34 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /growertrace/summary:
+    get:
+      operationId: getTraceSummary
+      summary: Read actual record counts for the authenticated cooperative
+      responses:
+        '200':
+          description: Counts including historical records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [growers, deliveries, shipments]
+                properties:
+                  growers:
+                    type: integer
+                    minimum: 0
+                  deliveries:
+                    type: integer
+                    minimum: 0
+                  shipments:
+                    type: integer
+                    minimum: 0
+        '401':
+          description: Sign in required
+        '403':
+          description: Read permission required
+        '500':
+          description: Could not read database counts
   /auth/setup/replit:
     get:
       tags: [Auth]

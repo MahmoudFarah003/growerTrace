@@ -35,7 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-3 px-5 py-5">
         <Mark />
-        <div><div className="font-display text-lg leading-tight text-[hsl(36_40%_96%)]">تل الرمانة</div><div className="text-xs opacity-60">تعاونية المزارعين</div></div>
+        <div><div className="font-display text-lg leading-tight text-foreground">تل الرمانة</div><div className="text-xs opacity-60">تعاونية المزارعين</div></div>
       </div>
       <nav className="flex-1 space-y-1 px-3">
         {nav.map((n) => {
@@ -60,7 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <div dir="rtl" className="min-h-[100dvh] bg-background">
       <aside className="fixed inset-y-0 right-0 z-30 hidden w-60 lg:block">{side}</aside>
-      <div className={cn("fixed inset-0 z-40 bg-[hsl(346_40%_10%/.5)] transition-opacity lg:hidden", open ? "opacity-100" : "pointer-events-none opacity-0")} onClick={() => setOpen(false)} />
+      <div className={cn("fixed inset-0 z-40 bg-[hsl(150_20%_10%/.5)] transition-opacity lg:hidden", open ? "opacity-100" : "pointer-events-none opacity-0")} onClick={() => setOpen(false)} />
       <aside className={cn("fixed inset-y-0 right-0 z-50 w-64 transition-transform duration-300 lg:hidden", open ? "translate-x-0" : "translate-x-full")}>{side}</aside>
 
       <div className="lg:pr-60">

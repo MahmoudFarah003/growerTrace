@@ -78,44 +78,63 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
---background: 36 33% 95%;
-  --foreground: 345 30% 14%;
-  --border: 30 18% 84%;
-  --card: 40 40% 98%;
-  --card-foreground: 345 30% 14%;
-  --card-border: 30 20% 86%;
-  --sidebar: 346 48% 17%;
-  --sidebar-foreground: 36 33% 90%;
-  --sidebar-border: 346 35% 24%;
-  --sidebar-primary: 352 72% 56%;
-  --sidebar-primary-foreground: 40 40% 98%;
-  --sidebar-accent: 346 38% 24%;
-  --sidebar-accent-foreground: 36 40% 96%;
-  --sidebar-ring: 352 72% 56%;
-  --popover: 40 40% 98%;
-  --popover-foreground: 345 30% 14%;
-  --popover-border: 30 20% 84%;
-  --primary: 350 64% 38%;
-  --primary-foreground: 40 40% 98%;
-  --secondary: 78 22% 86%;
-  --secondary-foreground: 80 30% 22%;
-  --muted: 34 26% 90%;
-  --muted-foreground: 340 10% 42%;
-  --accent: 352 60% 92%;
-  --accent-foreground: 350 64% 30%;
-  --destructive: 8 72% 45%;
-  --destructive-foreground: 40 40% 98%;
-  --input: 30 18% 80%;
-  --ring: 350 64% 38%;
-  --chart-1: 350 64% 38%;
-  --chart-2: 78 30% 38%;
-  --chart-3: 36 70% 50%;
-  --chart-4: 352 60% 65%;
-  --chart-5: 200 20% 40%;
+--background: 60 20% 97%;
+  --foreground: 150 18% 14%;
+  --border: 90 12% 86%;
+  --card: 60 25% 99%;
+  --card-foreground: 150 18% 14%;
+  --card-border: 90 12% 88%;
+  --sidebar: 60 22% 95%;
+  --sidebar-foreground: 150 18% 16%;
+  --sidebar-border: 90 12% 85%;
+  --sidebar-primary: 146 52% 30%;
+  --sidebar-primary-foreground: 60 25% 98%;
+  --sidebar-accent: 140 30% 90%;
+  --sidebar-accent-foreground: 146 52% 20%;
+  --sidebar-ring: 146 52% 30%;
+  --popover: 60 25% 99%;
+  --popover-foreground: 150 18% 14%;
+  --popover-border: 90 12% 85%;
+  --primary: 146 52% 30%;
+  --primary-foreground: 60 25% 98%;
+  --secondary: 140 25% 90%;
+  --secondary-foreground: 146 45% 20%;
+  --muted: 70 15% 92%;
+  --muted-foreground: 150 8% 40%;
+  --accent: 140 30% 92%;
+  --accent-foreground: 146 52% 22%;
+  --destructive: 8 65% 44%;
+  --destructive-foreground: 60 25% 98%;
+  --input: 90 10% 80%;
+  --ring: 146 52% 30%;
+  --chart-1: 146 52% 30%;
+  --chart-2: 146 30% 50%;
+  --chart-3: 146 20% 65%;
+  --chart-4: 150 10% 45%;
+  --chart-5: 150 8% 70%;
 
-  --app-font-sans: 'IBM Plex Sans Arabic', sans-serif;
-  --app-font-serif: 'Reem Kufi', serif;
+  --app-font-sans: 'Cairo', sans-serif;
+  --app-font-serif: 'Cairo', sans-serif;
   --app-font-mono: Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* LIGHT MODE */
+:root {
+  --button-outline: rgba(0, 0, 0, 0.1);
+  --badge-outline: rgba(0, 0, 0, 0.05);
+
+  /* Automatic computation of border around primary / danger buttons */
+  --opaque-button-border-intensity: -8; /* In terms of percentages */
+
+  /* Backgrounds applied on top of other backgrounds when hovered/active */
+  --elevate-1: rgba(0, 0, 0, 0.03);
+  --elevate-2: rgba(0, 0, 0, 0.08);
+
   --radius: 0.6rem; /* 8px */
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
@@ -377,7 +396,7 @@
   }
 }
 
-.font-display{font-family:'Reem Kufi',serif}
+.font-display{font-family:'Cairo',sans-serif}
 .num{font-variant-numeric:tabular-nums}
 body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

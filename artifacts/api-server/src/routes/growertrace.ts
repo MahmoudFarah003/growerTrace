@@ -13,6 +13,26 @@ import { effectivePermissions } from "../lib/permissions";
 const router = Router();
 router.use("/growertrace", requireAuth);
 router.use("/growertrace", sameOrigin);
+router.get("/growertrace/summary", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!req.user!.permissions.includes("read")) {
+    res.status(403).json({ error: "لا تملك صلاحية الاطلاع على سجلات التعاونية" });
+    return;
+  }
+  try {
+    const result = await pool.query(
+      `SELECT
+        (SELECT count(*)::integer FROM growers WHERE cooperative_id=$1) AS growers,
+        (SELECT count(*)::integer FROM deliveries WHERE cooperative_id=$1) AS deliveries,
+        (SELECT count(*)::integer FROM shipments WHERE cooperative_id=$1) AS shipments`,
+      [req.user!.cooperativeId],
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    req.log.error({ err: error }, "Could not load cooperative counts");
+    res.status(500).json({ error: "تعذر تحميل الأعداد من قاعدة البيانات. يرجى إعادة المحاولة." });
+  }
+});
 // All ledger mutations are serialized on one row, including idempotency keys,
 // payment balance checks and shipment allocations. This prevents overspending
 // or over-allocation across simultaneous requests.

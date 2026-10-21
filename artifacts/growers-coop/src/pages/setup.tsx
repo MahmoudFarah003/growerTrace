@@ -21,7 +21,7 @@ function takeFragmentToken(): string {
 }
 
 function Header({ name }: { name?: string }) {
-  return <><Mark className="size-12" /><h1 className="mt-4 text-2xl font-bold text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></h1><CoopBadge name={name} /></>;
+  return <><Mark className="size-12" /><h1 className="mt-4 text-2xl font-bold text-foreground"><bdi dir="ltr">GrowerTrace</bdi></h1><CoopBadge name={name} /></>;
 }
 
 export function ManagerSetupPanel({ cooperativeName, setupVerified }: { cooperativeName: string; setupVerified: boolean }) {
@@ -73,7 +73,7 @@ export function ManagerSetupPanel({ cooperativeName, setupVerified }: { cooperat
       <Header name={cooperativeName} />
       <div className="mt-6" role="status" data-testid="status-setup-done">
         <CheckCircle2 className="size-8 text-[hsl(78_40%_60%)]" />
-        <div className="font-display mt-2 text-xl text-[hsl(36_40%_96%)]">تم تفعيل حساب المدير</div>
+        <div className="font-display mt-2 text-xl text-foreground">تم تفعيل حساب المدير</div>
         <p className="mt-2 text-sm leading-relaxed opacity-75">أصبح حسابك مدير {cooperativeName}، وكل السجلات السابقة باقية كما هي. سجّل الدخول الآن بالبريد وكلمة المرور التي اخترتها.</p>
         <button onClick={toLogin} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground" data-testid="button-setup-to-login">إلى تسجيل الدخول</button>
       </div>
@@ -84,7 +84,7 @@ export function ManagerSetupPanel({ cooperativeName, setupVerified }: { cooperat
   if (!fromLink && !setupVerified) return (
     <Splash>
       <Header name={cooperativeName} />
-      <h2 className="font-display mt-6 text-2xl text-[hsl(36_40%_96%)]">لنفعّل حساب المدير</h2>
+      <h2 className="font-display mt-6 text-2xl text-foreground">لنفعّل حساب المدير</h2>
       <p className="mt-3 text-sm leading-relaxed opacity-80">تحقّق بحساب Replit الذي استخدمته سابقاً لإدارة التعاونية، ثم اختر بريدك وكلمة مرورك.</p>
       <p className="mt-2 text-xs leading-relaxed opacity-60">هذه الخطوة لمرة واحدة فقط. بيانات التعاونية تبقى كما هي.</p>
       {verificationFailed && <p role="alert" className="mt-4 rounded-lg bg-sidebar-primary/15 p-3 text-xs text-[hsl(352_90%_85%)]">لم نتمكن من تأكيد حساب المدير. حاول بحساب Replit الذي أدار التعاونية سابقاً.</p>}
@@ -106,7 +106,7 @@ export function ManagerSetupPanel({ cooperativeName, setupVerified }: { cooperat
     <Splash>
       <Header name={cooperativeName} />
       <div className="mt-5 flex items-center gap-2 text-xs text-[hsl(78_40%_60%)]"><CheckCircle2 className="size-4" />تم التحقق، بقيت بيانات حسابك</div>
-      <h2 className="font-display mt-2 text-xl text-[hsl(36_40%_96%)]">اختر بيانات الدخول</h2>
+      <h2 className="font-display mt-2 text-xl text-foreground">اختر بيانات الدخول</h2>
       <p className="mt-2 text-xs leading-relaxed opacity-75">ستستخدم البريد وكلمة المرور للدخول بعد الآن.</p>
       <form onSubmit={submit} className="mt-5 space-y-3" noValidate>
         {field("name", "اسم المدير الكامل", { autoComplete: "name" })}
@@ -135,7 +135,7 @@ export default function SetupPage() {
       <Header name={auth.user?.cooperativeName || st.data?.cooperativeName} />
       <div className="mt-6" data-testid="status-setup-complete">
         <CheckCircle2 className="size-7 text-[hsl(78_40%_60%)]" />
-        <div className="font-display mt-2 text-xl text-[hsl(36_40%_96%)]">حساب المدير مفعّل</div>
+        <div className="font-display mt-2 text-xl text-foreground">حساب المدير مفعّل</div>
         <p className="mt-2 text-sm opacity-75">{auth.user ? "أنت مسجّل الدخول بالفعل. لا حاجة لإعداد إضافي." : "إعداد التعاونية مكتمل. ادخل بحسابك أو اطلب حساب موظف."}</p>
         <Link href={auth.user ? "/" : "/login"} className="mt-5 flex h-11 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground" data-testid="link-setup-continue">{auth.user ? "إلى لوحة التشغيل" : "تسجيل الدخول"}</Link>
       </div>

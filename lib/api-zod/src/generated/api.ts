@@ -9,6 +9,24 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Read actual record counts for the authenticated cooperative
+ */
+export const getTraceSummaryResponseGrowersMin = 0;
+
+export const getTraceSummaryResponseDeliveriesMin = 0;
+
+export const getTraceSummaryResponseShipmentsMin = 0;
+
+
+
+export const GetTraceSummaryResponse = zod.object({
+  "growers": zod.number().int().min(getTraceSummaryResponseGrowersMin),
+  "deliveries": zod.number().int().min(getTraceSummaryResponseDeliveriesMin),
+  "shipments": zod.number().int().min(getTraceSummaryResponseShipmentsMin)
+})
+
+
+/**
  * @summary Verify the original manager identity once before setting email credentials
  */
 export const BeginManagerVerificationResponse = zod.void()

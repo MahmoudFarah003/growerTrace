@@ -24,7 +24,7 @@ export default function Activate() {
   return (
     <Splash>
       <Mark className="size-12" />
-      <h1 className="mt-4 text-2xl font-bold text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></h1>
+      <h1 className="mt-4 text-2xl font-bold text-foreground"><bdi dir="ltr">GrowerTrace</bdi></h1>
       <div className="font-display mt-1 text-sm text-sidebar-primary">تعاونية تل الرمانة</div>
       {!token ? (
         <div className="mt-6" data-testid="status-no-token">
@@ -35,13 +35,13 @@ export default function Activate() {
       ) : done.isSuccess ? (
         <div className="mt-6" data-testid="status-activated">
           <CheckCircle2 className="size-7 text-[hsl(78_40%_60%)]" />
-          <div className="font-display mt-2 text-xl text-[hsl(36_40%_96%)]">تم حفظ كلمة المرور</div>
+          <div className="font-display mt-2 text-xl text-foreground">تم حفظ كلمة المرور</div>
           <p className="mt-2 text-sm opacity-75">يمكنك الآن الدخول ببريدك الإلكتروني وكلمة المرور الجديدة.</p>
           <Link href="/" className="mt-5 flex h-11 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground" data-testid="link-to-login">تسجيل الدخول</Link>
         </div>
       ) : (
         <form onSubmit={submit} className="mt-6 space-y-3" noValidate>
-          <div className="font-display text-lg text-[hsl(36_40%_96%)]">اختر كلمة مرور لحسابك</div>
+          <div className="font-display text-lg text-foreground">اختر كلمة مرور لحسابك</div>
           <p className="text-xs opacity-60">١٢ حرفاً على الأقل. الرابط صالح لمرة واحدة.</p>
           <input type="password" dir="ltr" autoComplete="new-password" aria-label="كلمة المرور" placeholder="كلمة المرور" className={darkInput} value={f.a} onChange={(e) => setF({ ...f, a: e.target.value })} data-testid="input-new-password" />
           <input type="password" dir="ltr" autoComplete="new-password" aria-label="تأكيد كلمة المرور" placeholder="تأكيد كلمة المرور" className={darkInput} value={f.b} onChange={(e) => setF({ ...f, b: e.target.value })} data-testid="input-confirm-password" />

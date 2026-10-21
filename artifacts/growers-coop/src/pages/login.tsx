@@ -27,11 +27,11 @@ export function LoginPanel({ setupRequired, cooperativeName }: { setupRequired: 
   return (
     <Splash>
       <Mark className="size-14" />
-      <h1 className="mt-5 text-3xl font-bold tracking-tight text-[hsl(36_40%_96%)]"><bdi dir="ltr">GrowerTrace</bdi></h1>
+      <h1 className="mt-5 text-3xl font-bold tracking-tight text-foreground"><bdi dir="ltr">GrowerTrace</bdi></h1>
       <CoopBadge name={cooperativeName} />
       {setupRequired && (
         <div className="mt-5 rounded-xl border border-sidebar-primary/40 bg-sidebar-primary/10 p-4" data-testid="notice-setup-required">
-          <div className="text-sm font-medium text-[hsl(36_40%_96%)]">حساب مدير التعاونية لم يُفعَّل بعد</div>
+          <div className="text-sm font-medium text-foreground">حساب مدير التعاونية لم يُفعَّل بعد</div>
           <p className="mt-1 text-xs leading-relaxed opacity-75">الخطوة الأولى هي تفعيل المدير الحالي برابط الإعداد الخاص من مشغّل المشروع. السجلات الحالية محفوظة كما هي.</p>
           <Link href="/setup" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary text-sm font-medium text-sidebar-primary-foreground transition hover:brightness-110" data-testid="link-open-coop-account"><KeyRound className="size-4" />فتح حساب التعاونية</Link>
         </div>
@@ -45,11 +45,11 @@ export function LoginPanel({ setupRequired, cooperativeName }: { setupRequired: 
         <input id="l-pass" type="password" dir="ltr" autoComplete="current-password" className={darkInput} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} data-testid="input-login-password" />
         {err && <p role="alert" className="rounded-md bg-sidebar-primary/15 px-3 py-2 text-xs text-[hsl(352_90%_85%)]" data-testid="text-login-error">{err}</p>}
         <button type="submit" disabled={login.isPending} data-testid="button-login" className={setupRequired
-          ? "flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border font-medium text-[hsl(36_40%_96%)] transition hover:border-sidebar-primary disabled:opacity-60"
+          ? "flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border font-medium text-foreground transition hover:border-sidebar-primary disabled:opacity-60"
           : "flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary font-medium text-sidebar-primary-foreground transition hover:brightness-110 disabled:opacity-60"}><LogIn className="size-4" />{login.isPending ? "جارٍ الدخول..." : "تسجيل الدخول"}</button>
       </form>
       {!setupRequired && <>
-        <Link href="/register" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border text-sm font-medium text-[hsl(36_40%_96%)] transition hover:border-sidebar-primary" data-testid="link-register"><UserPlus className="size-4" />طلب حساب موظف</Link>
+        <Link href="/register" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border text-sm font-medium text-foreground transition hover:border-sidebar-primary" data-testid="link-register"><UserPlus className="size-4" />طلب حساب موظف</Link>
         <p className="mt-4 text-xs leading-relaxed opacity-50">الحساب الجديد يبقى بلا صلاحيات حتى يوافق عليه مدير التعاونية. إن نسيت كلمة المرور اطلب منه رابط إعادة تعيين خاصاً.</p>
       </>}
     </Splash>
