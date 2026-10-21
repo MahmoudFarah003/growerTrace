@@ -113,7 +113,9 @@ function Shell({ children }: { children: ReactNode }) {
       </nav>
       {user && (
         <div className="m-3 rounded-xl border border-sidebar-border bg-card p-4 text-sm">
-          <div className="font-medium text-foreground" data-testid="text-current-user">{user.name}</div>
+          {user.name && !user.name.includes("@") && (
+            <div className="font-medium text-foreground" data-testid="text-current-user">{user.name}</div>
+          )}
           <div className="mt-0.5 text-xs text-muted-foreground"><bdi dir="ltr">{user.email}</bdi> · {roleLabel[user.role]}</div>
           <Link href="/change-password" onClick={() => setOpen(false)} data-testid="link-change-password" className="mt-3 flex min-h-11 items-center gap-2 font-medium text-foreground hover:underline"><KeyRound className="size-4" />تغيير كلمة المرور</Link>
           <button onClick={() => void logout()} disabled={loggingOut} data-testid="button-signout" className="inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline disabled:opacity-50"><LogOut className="size-4" />{loggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}</button>
