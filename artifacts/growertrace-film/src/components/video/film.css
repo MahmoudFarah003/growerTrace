@@ -1,0 +1,6 @@
+.film { font-family: 'IBM Plex Sans Arabic', 'Cairo', sans-serif; color: #18261E; }
+.film .display { font-family: 'Cairo', sans-serif; font-weight: 900; letter-spacing: -0.01em; }
+.film .mono { font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+.film .seed { background-image: radial-gradient(rgba(36,115,73,.12) 0.18vmin, transparent 0.2vmin); background-size: 2.4vmin 2.4vmin; }
+.film .outline { -webkit-text-stroke: 0.35vmin var(--outline-color, currentColor); color: transparent; }
+.film .grain { position: absolute; inset: 0; pointer-events: none; z-index: 40; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }

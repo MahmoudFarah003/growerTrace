@@ -1,0 +1,29 @@
+kind = "video"
+videoAspectRatio = "16:9"
+previewPath = "/growertrace-film/"
+title = "GrowerTrace — فيديو توضيحي"
+description = "فيديو عربي مستقل لمدة نحو 60 ثانية يشرح فكرة GrowerTrace ووظائفه وطريقة استخدامه، بنصوص عربية دون تعليق صوتي."
+version = "1.0.0"
+id = "artifacts/growertrace-film"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/growertrace-film/" ]
+localPort = 21292
+
+[services.development]
+run = "pnpm --filter @workspace/growertrace-film run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/growertrace-film", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/growertrace-film/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21292"
+BASE_PATH = "/growertrace-film/"

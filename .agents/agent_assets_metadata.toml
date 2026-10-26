@@ -1,0 +1,9 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "mgDGU50YJThNgoxsOduLZ"
+uri = "file://artifacts/growertrace-film/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"
+description = "Generated music: Warm acoustic-organic instrumental scoring an Arabic agricultural cooperative product film. Oud plucks, soft frame drum, light hand percussion, warm strings and felt piano, 96 BPM, h…"
